@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# uv / venv
+.venv/
+
+# Project data and secrets
+data/
+.env
+
+# Editor / OS
+.DS_Store
