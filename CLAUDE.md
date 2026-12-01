@@ -5,7 +5,7 @@ A learning project, built step by step, that analyses European Central Bank comm
 
 - **Data:** the ECB speeches dataset (one CSV with every speech by Executive Board members, `|` separator, UTF-8, CRLF line endings) from https://www.ecb.europa.eu/press/key/html/downloads.en.html, plus macro time series (HICP inflation, ECB policy rates) from the ECB Data Portal API.
 - **Final shape (built over several weeks, NOT all now):**
-  1. FastAPI backend + local database (SQLite now, PostgreSQL in Docker later)
+  1. FastAPI backend + PostgreSQL (pgvector image) running in Docker
   2. React + TypeScript frontend: chart of inflation/rates with a timeline of speeches, speech search and reader
   3. Dockerfile + GitHub Actions CI (lint, tests, Docker image build)
   4. Embeddings + semantic/hybrid search over speeches (pgvector later), RAG with citations
@@ -25,7 +25,7 @@ I'm learning: 5 years in model risk management at a bank, Python is rusty, git/b
 ## Tooling and conventions
 - Python 3.12+, dependencies managed with **uv** (`uv add`, `uv run`). No pip and no requirements.txt.
 - **ruff** for linting and formatting, run through **pre-commit** before every commit.
-- **pytest** for tests. Tests use a separate temporary database, never `data/app.db`.
+- **pytest** for tests. Tests use a separate database (different `POSTGRES_DB`/`DATABASE_URL`), never the development database.
 - Layout: `app/` (FastAPI app, models, db), `scripts/` (download/load data), `tests/`, `data/` (gitignored).
 - Secrets (e.g. API keys) go in `.env`, which is gitignored. Commit a `.env.example` instead.
 - Database access through SQLModel. Loader scripts must be idempotent: running one twice must not duplicate rows.
