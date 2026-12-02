@@ -17,3 +17,18 @@ class SpeechRead(SQLModel):
     subtitle: str | None
     contents: str | None
     speakers: list[str]
+
+
+class SpeechSummary(SQLModel):
+    id: int
+    date: datetime.date
+    title: str
+    snippet: str | None
+    speakers: list[str]
+
+
+class SpeechListResponse(SQLModel):
+    results: list[SpeechSummary]
+    total: int
+    limit: int
+    offset: int
