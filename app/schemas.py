@@ -32,3 +32,11 @@ class SpeechListResponse(SQLModel):
     total: int
     limit: int
     offset: int
+
+
+class SpeakerSummary(SQLModel):
+    id: int
+    name: str
+    speech_count: int
+    first_speech_date: datetime.date
+    last_speech_date: datetime.date

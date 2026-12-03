@@ -8,8 +8,14 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session, select
 
 from app.db import get_session
-from app.models import Speaker, Speech
-from app.schemas import HealthResponse, SpeechListResponse, SpeechRead, SpeechSummary
+from app.models import Speaker, Speech, SpeechSpeaker
+from app.schemas import (
+    HealthResponse,
+    SpeakerSummary,
+    SpeechListResponse,
+    SpeechRead,
+    SpeechSummary,
+)
 
 app = FastAPI(title="ECB Hawk/Dove Monitor")
 
@@ -31,6 +37,33 @@ def health(session: Session = Depends(get_session)) -> HealthResponse:
     except SQLAlchemyError as exc:
         raise HTTPException(status_code=503, detail=f"Database unavailable: {exc}") from exc
     return HealthResponse(status="ok", database="connected")
+
+
+@app.get("/speakers")
+def list_speakers(session: Session = Depends(get_session)) -> list[SpeakerSummary]:
+    rows = session.exec(
+        select(
+            Speaker.id,
+            Speaker.name,
+            func.count(Speech.id).label("speech_count"),
+            func.min(Speech.date).label("first_speech_date"),
+            func.max(Speech.date).label("last_speech_date"),
+        )
+        .join(SpeechSpeaker, SpeechSpeaker.speaker_id == Speaker.id)
+        .join(Speech, Speech.id == SpeechSpeaker.speech_id)
+        .group_by(Speaker.id, Speaker.name)
+        .order_by(func.count(Speech.id).desc())
+    ).all()
+    return [
+        SpeakerSummary(
+            id=row.id,
+            name=row.name,
+            speech_count=row.speech_count,
+            first_speech_date=row.first_speech_date,
+            last_speech_date=row.last_speech_date,
+        )
+        for row in rows
+    ]
 
 
 @app.get("/speeches")

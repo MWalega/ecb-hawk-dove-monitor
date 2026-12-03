@@ -10,6 +10,7 @@ class SpeechSpeaker(SQLModel, table=True):
 
     speech_id: int = Field(foreign_key="speech.id", primary_key=True)
     speaker_id: int = Field(foreign_key="speaker.id", primary_key=True)
+    source: str = Field(default="csv")
 
 
 class Speaker(SQLModel, table=True):
