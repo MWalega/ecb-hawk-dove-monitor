@@ -1,0 +1,137 @@
+"""Integration tests for the FastAPI endpoints, against the test database."""
+
+from fastapi.testclient import TestClient
+
+from app.models import Speech
+
+
+def test_health(client: TestClient) -> None:
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "database": "connected"}
+
+
+def test_read_speech_found(client: TestClient, sample_speeches: list[Speech]) -> None:
+    target = sample_speeches[0]
+    response = client.get(f"/speeches/{target.id}")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == target.id
+    assert body["title"] == "Forward guidance"
+    assert body["speakers"] == ["Mario Draghi"]
+
+
+def test_read_speech_not_found(client: TestClient, sample_speeches: list[Speech]) -> None:
+    response = client.get("/speeches/999999")
+    assert response.status_code == 404
+
+
+def test_list_speeches_no_filters(client: TestClient, sample_speeches: list[Speech]) -> None:
+    response = client.get("/speeches", params={"limit": 100})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == 13
+    assert len(body["results"]) == 13
+
+
+def test_list_speeches_filter_by_speaker(client: TestClient, sample_speeches: list[Speech]) -> None:
+    response = client.get("/speeches", params={"speaker": "lagarde", "limit": 100})
+    body = response.json()
+    assert body["total"] == 5
+    assert all("Christine Lagarde" in r["speakers"] for r in body["results"])
+
+
+def test_list_speeches_filter_by_date_range(
+    client: TestClient, sample_speeches: list[Speech]
+) -> None:
+    response = client.get(
+        "/speeches",
+        params={"date_from": "2021-01-01", "date_to": "2022-12-31", "limit": 100},
+    )
+    body = response.json()
+    assert body["total"] == 6
+
+
+def test_list_speeches_filter_by_q(client: TestClient, sample_speeches: list[Speech]) -> None:
+    response = client.get("/speeches", params={"q": "inflation", "limit": 100})
+    body = response.json()
+    assert body["total"] == 4
+
+
+def test_list_speeches_combined_filters(client: TestClient, sample_speeches: list[Speech]) -> None:
+    response = client.get(
+        "/speeches",
+        params={"speaker": "lagarde", "date_from": "2021-01-01", "limit": 100},
+    )
+    body = response.json()
+    assert body["total"] == 3
+
+
+def test_list_speeches_pagination(client: TestClient, sample_speeches: list[Speech]) -> None:
+    by_title = {s.title: s.id for s in sample_speeches}
+    expected_order = [
+        "The inflation puzzle",
+        "Climate and monetary policy",
+        "Labour markets",
+        "Inflation dynamics in the euro area",
+        "Growth and investment",
+        "Central bank independence",
+        "Joint remarks on inflation",
+        "Monetary policy stance",
+        "Inflation outlook",
+        "Price stability",
+        "Closing remarks",
+        "Sovereign debt markets",
+        "Forward guidance",
+    ]
+    expected_ids = [by_title[title] for title in expected_order]
+
+    page1 = client.get("/speeches", params={"limit": 5, "offset": 0}).json()
+    page2 = client.get("/speeches", params={"limit": 5, "offset": 5}).json()
+    page3 = client.get("/speeches", params={"limit": 5, "offset": 10}).json()
+
+    assert [r["id"] for r in page1["results"]] == expected_ids[0:5]
+    assert [r["id"] for r in page2["results"]] == expected_ids[5:10]
+    assert [r["id"] for r in page3["results"]] == expected_ids[10:13]
+    assert page1["total"] == page2["total"] == page3["total"] == 13
+
+
+def test_list_speeches_limit_too_high(client: TestClient, sample_speeches: list[Speech]) -> None:
+    response = client.get("/speeches", params={"limit": 101})
+    assert response.status_code == 422
+
+
+def test_list_speeches_date_from_after_date_to(
+    client: TestClient, sample_speeches: list[Speech]
+) -> None:
+    response = client.get("/speeches", params={"date_from": "2022-01-01", "date_to": "2021-01-01"})
+    assert response.status_code == 422
+
+
+def test_list_speeches_unknown_speaker_returns_empty(
+    client: TestClient, sample_speeches: list[Speech]
+) -> None:
+    response = client.get("/speeches", params={"speaker": "nonexistent-speaker"})
+    body = response.json()
+    assert body["total"] == 0
+    assert body["results"] == []
+
+
+def test_list_speakers(client: TestClient, sample_speeches: list[Speech]) -> None:
+    response = client.get("/speakers")
+    assert response.status_code == 200
+    by_name = {s["name"]: s for s in response.json()}
+
+    assert by_name["Christine Lagarde"]["speech_count"] == 5
+    assert by_name["Christine Lagarde"]["first_speech_date"] == "2020-01-10"
+    assert by_name["Christine Lagarde"]["last_speech_date"] == "2022-01-12"
+
+    assert by_name["Philip Lane"]["speech_count"] == 4
+    assert by_name["Philip Lane"]["first_speech_date"] == "2021-09-05"
+    assert by_name["Philip Lane"]["last_speech_date"] == "2022-11-02"
+
+    assert by_name["Mario Draghi"]["speech_count"] == 3
+    assert by_name["Isabel Schnabel"]["speech_count"] == 2
+
+    counts = [s["speech_count"] for s in response.json()]
+    assert counts == sorted(counts, reverse=True)
