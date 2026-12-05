@@ -12,7 +12,7 @@ from sqlmodel import Session, SQLModel, create_engine
 
 from app.db import DATABASE_URL, get_session
 from app.main import app
-from app.models import Speaker, Speech, SpeechSpeaker
+from app.models import Observation, SeriesDefinition, Speaker, Speech, SpeechSpeaker
 
 TEST_DATABASE_URL = os.environ["TEST_DATABASE_URL"]
 
@@ -41,6 +41,8 @@ def session(test_engine: Engine) -> Generator[Session, None, None]:
         session.exec(delete(SpeechSpeaker))
         session.exec(delete(Speech))
         session.exec(delete(Speaker))
+        session.exec(delete(Observation))
+        session.exec(delete(SeriesDefinition))
         session.commit()
         yield session
 
@@ -97,3 +99,27 @@ def sample_speeches(session: Session) -> list[Speech]:
         speeches.append(speech)
     session.commit()
     return speeches
+
+
+SAMPLE_OBSERVATIONS = [
+    ("2023-01-01", 2.0),
+    ("2023-02-01", 2.5),
+    ("2023-03-01", 3.0),
+    ("2023-04-01", 2.8),
+]
+
+
+@pytest.fixture
+def sample_series(session: Session) -> SeriesDefinition:
+    series_def = SeriesDefinition(
+        key="TEST.M.X.1",
+        name="Test monthly series",
+        frequency="Monthly",
+        unit="Percentage change",
+    )
+    session.add(series_def)
+    session.flush()
+    for date_str, value in SAMPLE_OBSERVATIONS:
+        session.add(Observation(series_key=series_def.key, date=date_str, value=value))
+    session.commit()
+    return series_def

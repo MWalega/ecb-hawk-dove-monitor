@@ -40,3 +40,24 @@ class SpeakerSummary(SQLModel):
     speech_count: int
     first_speech_date: datetime.date
     last_speech_date: datetime.date
+
+
+class SeriesRead(SQLModel):
+    key: str
+    name: str
+    frequency: str
+    unit: str
+    source: str
+
+
+class ObservationRead(SQLModel):
+    date: datetime.date
+    value: float
+
+
+class SeriesObservationsResponse(SQLModel):
+    key: str
+    name: str
+    frequency: str
+    unit: str
+    observations: list[ObservationRead]

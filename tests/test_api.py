@@ -2,7 +2,7 @@
 
 from fastapi.testclient import TestClient
 
-from app.models import Speech
+from app.models import SeriesDefinition, Speech
 
 
 def test_health(client: TestClient) -> None:
@@ -135,3 +135,49 @@ def test_list_speakers(client: TestClient, sample_speeches: list[Speech]) -> Non
 
     counts = [s["speech_count"] for s in response.json()]
     assert counts == sorted(counts, reverse=True)
+
+
+def test_list_series(client: TestClient, sample_series: SeriesDefinition) -> None:
+    response = client.get("/series")
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body) == 1
+    assert body[0]["key"] == "TEST.M.X.1"
+    assert body[0]["name"] == "Test monthly series"
+    assert body[0]["frequency"] == "Monthly"
+    assert body[0]["unit"] == "Percentage change"
+    assert body[0]["source"] == "ECB Data Portal"
+
+
+def test_read_series_all_observations(client: TestClient, sample_series: SeriesDefinition) -> None:
+    response = client.get("/series/TEST.M.X.1")
+    assert response.status_code == 200
+    body = response.json()
+    assert [o["date"] for o in body["observations"]] == [
+        "2023-01-01",
+        "2023-02-01",
+        "2023-03-01",
+        "2023-04-01",
+    ]
+
+
+def test_read_series_date_range(client: TestClient, sample_series: SeriesDefinition) -> None:
+    response = client.get(
+        "/series/TEST.M.X.1", params={"date_from": "2023-02-01", "date_to": "2023-03-01"}
+    )
+    body = response.json()
+    assert [o["date"] for o in body["observations"]] == ["2023-02-01", "2023-03-01"]
+
+
+def test_read_series_not_found(client: TestClient, sample_series: SeriesDefinition) -> None:
+    response = client.get("/series/NONEXISTENT.KEY")
+    assert response.status_code == 404
+
+
+def test_read_series_date_from_after_date_to(
+    client: TestClient, sample_series: SeriesDefinition
+) -> None:
+    response = client.get(
+        "/series/TEST.M.X.1", params={"date_from": "2023-04-01", "date_to": "2023-01-01"}
+    )
+    assert response.status_code == 422

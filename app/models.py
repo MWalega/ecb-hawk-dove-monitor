@@ -1,4 +1,4 @@
-"""SQLModel table definitions for speeches and speakers."""
+"""SQLModel table definitions for speeches, speakers, and macro data series."""
 
 import datetime
 
@@ -33,3 +33,21 @@ class Speech(SQLModel, table=True):
     speakers_raw: str
 
     speakers: list[Speaker] = Relationship(back_populates="speeches", link_model=SpeechSpeaker)
+
+
+class SeriesDefinition(SQLModel, table=True):
+    __tablename__ = "series_definition"
+
+    key: str = Field(primary_key=True)
+    name: str
+    frequency: str
+    unit: str
+    source: str = Field(default="ECB Data Portal")
+
+
+class Observation(SQLModel, table=True):
+    __tablename__ = "observation"
+
+    series_key: str = Field(foreign_key="series_definition.key", primary_key=True)
+    date: datetime.date = Field(primary_key=True)
+    value: float

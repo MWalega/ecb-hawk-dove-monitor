@@ -1,0 +1,97 @@
+{
+  "dataSets": [
+    {
+      "series": {
+        "0:0:0:0:0:0": {
+          "observations": {
+            "0": [
+              2.1,
+              0,
+              0,
+              null,
+              null
+            ],
+            "1": [
+              2.1,
+              1,
+              0,
+              null,
+              0
+            ],
+            "2": [
+              1.9,
+              1,
+              0,
+              null,
+              null
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "structure": {
+    "dimensions": {
+      "observation": [
+        {
+          "id": "TIME_PERIOD",
+          "values": [
+            {
+              "id": "2025-10",
+              "name": "2025-10",
+              "start": "2025-10-01T00:00:00.000+00:00",
+              "end": "2025-10-31T23:59:59.999+00:00"
+            },
+            {
+              "id": "2025-11",
+              "name": "2025-11",
+              "start": "2025-11-01T00:00:00.000+00:00",
+              "end": "2025-11-30T23:59:59.999+00:00"
+            },
+            {
+              "id": "2025-12",
+              "name": "2025-12",
+              "start": "2025-12-01T00:00:00.000+00:00",
+              "end": "2025-12-31T23:59:59.999+00:00"
+            }
+          ]
+        }
+      ],
+      "series": [
+        {
+          "id": "FREQ",
+          "name": "Frequency",
+          "values": [
+            {
+              "id": "M",
+              "name": "Monthly"
+            }
+          ]
+        }
+      ]
+    },
+    "attributes": {
+      "series": [
+        {
+          "id": "TITLE_COMPL",
+          "name": "Title complement",
+          "values": [
+            {
+              "name": "Euro area (changing composition) - HICP - Overall index, Annual rate of change, Eurostat, Neither seasonally nor working day adjusted"
+            }
+          ]
+        },
+        {
+          "id": "UNIT",
+          "name": "Unit",
+          "values": [
+            {
+              "id": "PCCH",
+              "name": "Percentage change"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

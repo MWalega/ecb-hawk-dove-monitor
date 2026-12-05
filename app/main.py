@@ -8,9 +8,12 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session, select
 
 from app.db import get_session
-from app.models import Speaker, Speech, SpeechSpeaker
+from app.models import Observation, SeriesDefinition, Speaker, Speech, SpeechSpeaker
 from app.schemas import (
     HealthResponse,
+    ObservationRead,
+    SeriesObservationsResponse,
+    SeriesRead,
     SpeakerSummary,
     SpeechListResponse,
     SpeechRead,
@@ -127,4 +130,49 @@ def read_speech(speech_id: int, session: Session = Depends(get_session)) -> Spee
         subtitle=speech.subtitle,
         contents=speech.contents,
         speakers=[speaker.name for speaker in speech.speakers],
+    )
+
+
+@app.get("/series")
+def list_series(session: Session = Depends(get_session)) -> list[SeriesRead]:
+    series = session.exec(select(SeriesDefinition)).all()
+    return [
+        SeriesRead(key=s.key, name=s.name, frequency=s.frequency, unit=s.unit, source=s.source)
+        for s in series
+    ]
+
+
+@app.get("/series/{key}")
+def read_series(
+    key: str,
+    date_from: datetime.date | None = Query(default=None),
+    date_to: datetime.date | None = Query(default=None),
+    session: Session = Depends(get_session),
+) -> SeriesObservationsResponse:
+    series_def = session.get(SeriesDefinition, key)
+    if series_def is None:
+        raise HTTPException(status_code=404, detail="Series not found")
+
+    if date_from is not None and date_to is not None and date_from > date_to:
+        raise HTTPException(
+            status_code=422,
+            detail=f"date_from ({date_from}) must not be after date_to ({date_to})",
+        )
+
+    conditions = [Observation.series_key == key]
+    if date_from is not None:
+        conditions.append(Observation.date >= date_from)
+    if date_to is not None:
+        conditions.append(Observation.date <= date_to)
+
+    observations = session.exec(
+        select(Observation).where(*conditions).order_by(Observation.date)
+    ).all()
+
+    return SeriesObservationsResponse(
+        key=series_def.key,
+        name=series_def.name,
+        frequency=series_def.frequency,
+        unit=series_def.unit,
+        observations=[ObservationRead(date=o.date, value=o.value) for o in observations],
     )
