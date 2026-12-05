@@ -30,3 +30,22 @@ I'm learning: 5 years in model risk management at a bank, Python is rusty, git/b
 - Secrets (e.g. API keys) go in `.env`, which is gitignored. Commit a `.env.example` instead.
 - Database access through SQLModel. Loader scripts must be idempotent: running one twice must not duplicate rows.
 - Type hints everywhere. Keep functions small and readable, since I need to understand them.
+
+## Current status
+
+**Done:**
+- Project scaffolding (uv app layout, ruff + pre-commit, pytest, `.env`/`.env.example`, `docker-compose.yml`).
+- `scripts/download_speeches.py`: idempotent download of the ECB speeches CSV (`--force` to re-download).
+- Speeches pipeline: `app/models.py` (`Speech`, `Speaker`, many-to-many via `SpeechSpeaker`), `scripts/load_speeches.py` (idempotent CSV loader, natural key `date+speakers_raw+title`, skips malformed rows, infers missing speakers from title/subtitle against already-known speaker names only, flags provenance via `SpeechSpeaker.source` = `"csv"` / `"inferred_from_text"`).
+- FastAPI: `GET /health` (real DB check, not a fake OK), `GET /speeches` (filters: speaker/date range/text search, pagination), `GET /speeches/{id}`, `GET /speakers` (aggregated via one `GROUP BY` query, no N+1).
+- Macro data pipeline: `app/models.py` (`SeriesDefinition`, `Observation`, composite PK `series_key+date`), `scripts/load_series.py` (idempotent upsert against the ECB Data Portal API: HICP inflation + deposit facility rate), `GET /series`, `GET /series/{key}` (date range filter).
+- Tests: `pytest` with a separate `ecb_monitor_test` database (same Postgres container), unit tests for pure parsing functions, integration tests for all endpoints and loader idempotency.
+
+**Key decisions:**
+- **PostgreSQL (pgvector image) in Docker from the start**, not SQLite first — needed later for embeddings anyway, avoids a migration mid-project.
+- **Speakers as a separate table + many-to-many relation**, not a plain text column — needed for `GET /speakers` and future per-speaker hawkish/dovish scoring.
+- **Test database = separate database in the same Postgres container** (not SQLite, not testcontainers) — same SQL dialect as production, maps directly onto a GitHub Actions `services: postgres` block later.
+- Idempotency everywhere via natural keys, not surrogate-only tables: speeches on `(date, speakers_raw, title)`, observations on `(series_key, date)`.
+- Schema changes so far handled by `drop_all`/`create_all` + reload from source (CSV/API) — fine while everything is reproducible from source; proper Alembic migrations will be needed once the DB holds non-reproducible data (e.g. expensive hawkish/dovish scores) or runs in more than one environment.
+
+**Next:** React + TypeScript frontend (chart + speech timeline + search), then Dockerfile + GitHub Actions CI.
