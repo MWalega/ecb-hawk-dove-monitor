@@ -41,6 +41,7 @@ I'm learning: 5 years in model risk management at a bank, Python is rusty, git/b
 - Macro data pipeline: `app/models.py` (`SeriesDefinition`, `Observation`, composite PK `series_key+date`), `scripts/load_series.py` (idempotent upsert against the ECB Data Portal API: HICP inflation + deposit facility rate), `GET /series`, `GET /series/{key}` (date range filter).
 - Tests: `pytest` with a separate `ecb_monitor_test` database (same Postgres container), unit tests for pure parsing functions, integration tests for all endpoints and loader idempotency.
 - Docker: multi-stage `Dockerfile` (uv builder stage installs deps from `uv.lock` without dev deps, deps layer before code layer; slim runtime stage without uv, non-root user `app` uid 1000), `.dockerignore` (no `.env`, `.venv`, `data/`, `.git`, caches, tests), compose `api` service (waits for healthy `db`, port 8000, healthcheck on `/health`, `./data` bind-mounted). Loaders run in containers via `docker compose run --rm api python scripts/<loader>.py`.
+- CI: `.github/workflows/ci.yml` on push/PR to `main`. Jobs: `lint` (`ruff check` + `ruff format --check` via `uv run`, setup-uv with cache), `test` (pytest against a `pgvector/pgvector:pg17` service container, `DATABASE_URL`/`TEST_DATABASE_URL` set in the job `env`), `docker` (buildx build of the api image, no push, GHA layer cache; `needs: [lint, test]`). CI status badge at the top of README.
 
 **Key decisions:**
 - **PostgreSQL (pgvector image) in Docker from the start**, not SQLite first — needed later for embeddings anyway, avoids a migration mid-project.
@@ -50,5 +51,7 @@ I'm learning: 5 years in model risk management at a bank, Python is rusty, git/b
 - **Container `DATABASE_URL` built in `docker-compose.yml`** from the `POSTGRES_*` variables with host `db` (Compose service name) and port 5432; `.env` keeps the `localhost` URL for scripts/tests on the host. No app code change: `load_dotenv` does not override variables already set, and `.env` is not in the image.
 - **Multi-stage image** (uv builder → `python:3.12-slim-trixie` runtime): modest size gain today, but no uv/cache at runtime and room for build tools later (embeddings deps). Both stages on Debian trixie (uv's versioned images no longer ship bookworm tags).
 - Schema changes so far handled by `drop_all`/`create_all` + reload from source (CSV/API) — fine while everything is reproducible from source; proper Alembic migrations will be needed once the DB holds non-reproducible data (e.g. expensive hawkish/dovish scores) or runs in more than one environment.
+- **CI tests run on the runner against a Postgres service container**, not `docker compose` in CI — mirrors the local setup (`localhost:5432`, separate test DB created by `conftest.py`), no code changes. The CI DB password is a plain value in the workflow (throwaway container), GitHub Secrets are reserved for real keys.
+- **ruff runs via `uv run` (version pinned in `uv.lock`)**, not a separate ruff action — one ruff version locally, in pre-commit and in CI (keep the pre-commit `rev` in step with `uv.lock`). `uv sync --locked` makes CI fail on a stale lockfile.
 
-**Next:** React + TypeScript frontend (chart + speech timeline + search), then GitHub Actions CI (lint, tests, Docker image build).
+**Next:** React + TypeScript frontend (chart + speech timeline + search); add a frontend job to CI when it lands.

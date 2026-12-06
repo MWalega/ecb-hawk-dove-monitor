@@ -1,11 +1,13 @@
 # ECB Hawk/Dove Monitor
 
+[![CI](https://github.com/MWalega/ecb-hawk-dove-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/MWalega/ecb-hawk-dove-monitor/actions/workflows/ci.yml)
+
 Analysing European Central Bank (ECB) communication against macroeconomic data.
 
 > **Status:** early stage. What exists today is a data pipeline and a read-only REST API
 > (speeches, speakers, inflation and policy-rate series), runnable either locally with uv or
-> fully in Docker. There is no frontend, no CI and no hawkish/dovish model yet; see
-> [Roadmap](#roadmap).
+> fully in Docker, with a GitHub Actions CI pipeline. There is no frontend and no
+> hawkish/dovish model yet; see [Roadmap](#roadmap).
 
 ## Overview and motivation
 
@@ -31,6 +33,7 @@ issues and provenance instead of hiding them (see [Data quality notes](#data-qua
   non-root user); Compose runs it as the `api` service next to `db`
 - **pytest**: unit and integration tests against a separate test database
 - **ruff** (lint and format), run through **pre-commit**
+- **GitHub Actions** CI: lint, tests against a Postgres service container, Docker image build
 
 ```
  ECB speeches CSV ──► scripts/download_speeches.py ──► data/all_ECB_speeches.csv
@@ -56,6 +59,7 @@ Repository layout:
 | `tests/`   | pytest unit and integration tests, plus fixtures                            |
 | `data/`    | Downloaded source files (gitignored, not committed)                         |
 | `Dockerfile`, `.dockerignore`, `docker-compose.yml` | API image and the `db` + `api` services |
+| `.github/workflows/ci.yml` | CI pipeline (GitHub Actions) |
 
 Database tables: `speech`, `speaker`, `speech_speaker` (many-to-many link with a `source`
 provenance column), `series_definition`, `observation`.
@@ -228,6 +232,25 @@ uv run pre-commit install           # run ruff on every commit
 uv run pre-commit run --all-files   # run the hooks once by hand
 ```
 
+#### 8. Continuous integration
+
+Every push and pull request to `main` runs `.github/workflows/ci.yml` on GitHub Actions:
+
+| Job      | What it does                                                                        |
+|----------|-------------------------------------------------------------------------------------|
+| `lint`   | `ruff check` and `ruff format --check` (ruff version from `uv.lock`)                |
+| `test`   | `pytest` against a `pgvector/pgvector:pg17` service container; the test database is created by `tests/conftest.py` |
+| `docker` | Builds the API image (not pushed to any registry); runs only if `lint` and `test` pass |
+
+To reproduce CI locally:
+
+```bash
+uv sync --locked
+uv run ruff check . && uv run ruff format --check .
+uv run pytest
+docker build -t ecb-hawk-dove-monitor-api:ci .
+```
+
 ## API endpoints
 
 All endpoints are read-only `GET` requests and return JSON.
@@ -313,12 +336,10 @@ Planned, **not implemented yet**:
 
 1. **Frontend**: React + TypeScript; a chart of inflation and policy rates with a timeline of
    speeches, plus speech search and a reader.
-2. **CI**: a GitHub Actions pipeline (lint, tests against a Postgres service, Docker image
-   build). The Dockerfile already exists.
-3. **Embeddings and semantic search**: speech embeddings stored with pgvector, semantic and
+2. **Embeddings and semantic search**: speech embeddings stored with pgvector, semantic and
    hybrid search, and retrieval-augmented answers with citations to specific speeches.
-4. **Hawkish/dovish model**: a model that scores speeches on a hawkish–dovish scale, validated
+3. **Hawkish/dovish model**: a model that scores speeches on a hawkish–dovish scale, validated
    like a bank model: backtest against actual rate decisions, stability analysis and documented
    limitations.
-5. **AI agent**: a chat agent (LangChain/LangGraph) with tools to read what is on the page,
+4. **AI agent**: a chat agent (LangChain/LangGraph) with tools to read what is on the page,
    comment on it and change the UI (filters, date range, series, dark mode).
