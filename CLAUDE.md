@@ -40,12 +40,15 @@ I'm learning: 5 years in model risk management at a bank, Python is rusty, git/b
 - FastAPI: `GET /health` (real DB check, not a fake OK), `GET /speeches` (filters: speaker/date range/text search, pagination), `GET /speeches/{id}`, `GET /speakers` (aggregated via one `GROUP BY` query, no N+1).
 - Macro data pipeline: `app/models.py` (`SeriesDefinition`, `Observation`, composite PK `series_key+date`), `scripts/load_series.py` (idempotent upsert against the ECB Data Portal API: HICP inflation + deposit facility rate), `GET /series`, `GET /series/{key}` (date range filter).
 - Tests: `pytest` with a separate `ecb_monitor_test` database (same Postgres container), unit tests for pure parsing functions, integration tests for all endpoints and loader idempotency.
+- Docker: multi-stage `Dockerfile` (uv builder stage installs deps from `uv.lock` without dev deps, deps layer before code layer; slim runtime stage without uv, non-root user `app` uid 1000), `.dockerignore` (no `.env`, `.venv`, `data/`, `.git`, caches, tests), compose `api` service (waits for healthy `db`, port 8000, healthcheck on `/health`, `./data` bind-mounted). Loaders run in containers via `docker compose run --rm api python scripts/<loader>.py`.
 
 **Key decisions:**
 - **PostgreSQL (pgvector image) in Docker from the start**, not SQLite first — needed later for embeddings anyway, avoids a migration mid-project.
 - **Speakers as a separate table + many-to-many relation**, not a plain text column — needed for `GET /speakers` and future per-speaker hawkish/dovish scoring.
 - **Test database = separate database in the same Postgres container** (not SQLite, not testcontainers) — same SQL dialect as production, maps directly onto a GitHub Actions `services: postgres` block later.
 - Idempotency everywhere via natural keys, not surrogate-only tables: speeches on `(date, speakers_raw, title)`, observations on `(series_key, date)`.
+- **Container `DATABASE_URL` built in `docker-compose.yml`** from the `POSTGRES_*` variables with host `db` (Compose service name) and port 5432; `.env` keeps the `localhost` URL for scripts/tests on the host. No app code change: `load_dotenv` does not override variables already set, and `.env` is not in the image.
+- **Multi-stage image** (uv builder → `python:3.12-slim-trixie` runtime): modest size gain today, but no uv/cache at runtime and room for build tools later (embeddings deps). Both stages on Debian trixie (uv's versioned images no longer ship bookworm tags).
 - Schema changes so far handled by `drop_all`/`create_all` + reload from source (CSV/API) — fine while everything is reproducible from source; proper Alembic migrations will be needed once the DB holds non-reproducible data (e.g. expensive hawkish/dovish scores) or runs in more than one environment.
 
-**Next:** React + TypeScript frontend (chart + speech timeline + search), then Dockerfile + GitHub Actions CI.
+**Next:** React + TypeScript frontend (chart + speech timeline + search), then GitHub Actions CI (lint, tests, Docker image build).

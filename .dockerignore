@@ -1,0 +1,27 @@
+# Secrets and local environment
+.env
+.env.*
+
+# Virtualenv and caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Data (mounted at runtime, never baked into the image)
+data/
+
+# Git and tooling not needed at runtime
+.git/
+.gitignore
+.github/
+.claude/
+.pre-commit-config.yaml
+Dockerfile
+.dockerignore
+docker-compose.yml
+*.md
+
+# Tests run on the host / in CI, not in the runtime image
+tests/

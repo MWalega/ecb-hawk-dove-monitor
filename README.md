@@ -3,8 +3,9 @@
 Analysing European Central Bank (ECB) communication against macroeconomic data.
 
 > **Status:** early stage. What exists today is a data pipeline and a read-only REST API
-> (speeches, speakers, inflation and policy-rate series). There is no frontend, no CI and no
-> hawkish/dovish model yet; see [Roadmap](#roadmap).
+> (speeches, speakers, inflation and policy-rate series), runnable either locally with uv or
+> fully in Docker. There is no frontend, no CI and no hawkish/dovish model yet; see
+> [Roadmap](#roadmap).
 
 ## Overview and motivation
 
@@ -26,6 +27,8 @@ issues and provenance instead of hiding them (see [Data quality notes](#data-qua
 - **FastAPI**: read-only REST API
 - **SQLModel** (SQLAlchemy + Pydantic): table models and database access
 - **PostgreSQL 17** (`pgvector/pgvector:pg17` image) running in **Docker Compose**
+- **Docker**: multi-stage `Dockerfile` for the API (built with uv from `uv.lock`, runs as a
+  non-root user); Compose runs it as the `api` service next to `db`
 - **pytest**: unit and integration tests against a separate test database
 - **ruff** (lint and format), run through **pre-commit**
 
@@ -52,6 +55,7 @@ Repository layout:
 | `scripts/` | Download and load scripts for speeches and macro series                     |
 | `tests/`   | pytest unit and integration tests, plus fixtures                            |
 | `data/`    | Downloaded source files (gitignored, not committed)                         |
+| `Dockerfile`, `.dockerignore`, `docker-compose.yml` | API image and the `db` + `api` services |
 
 Database tables: `speech`, `speaker`, `speech_speaker` (many-to-many link with a `source`
 provenance column), `series_definition`, `observation`.
@@ -80,7 +84,63 @@ it from the ECB on your machine.
 
 ## Quickstart
 
-### Requirements
+There are two ways to run the project:
+
+- **[Everything in Docker](#option-a-everything-in-docker)**: database, API and loaders all run
+  in containers. Only Docker is needed.
+- **[Local development with uv](#option-b-local-development-with-uv)**: only the database runs
+  in Docker; the API, loaders and tests run on your machine. Needed for running tests and for
+  development.
+
+### Option A: everything in Docker
+
+Requirements: Docker with Compose v2, git, ports `5432` and `8000` free.
+
+```bash
+git clone https://github.com/MWalega/ecb-hawk-dove-monitor.git
+cd ecb-hawk-dove-monitor
+cp .env.example .env
+mkdir -p data                  # create it yourself, so Docker does not create it owned by root
+
+docker compose up -d --build   # builds the API image, starts db, then api once db is healthy
+docker compose ps              # both services should show "(healthy)"
+```
+
+Load the data with the same image (one-off containers, removed afterwards with `--rm`):
+
+```bash
+docker compose run --rm api python scripts/download_speeches.py
+docker compose run --rm api python scripts/load_speeches.py
+docker compose run --rm api python scripts/load_series.py
+```
+
+Then check the API:
+
+```bash
+curl http://localhost:8000/health      # {"status":"ok","database":"connected"}
+docker compose logs -f api             # follow the API logs (Ctrl+C to stop following)
+docker compose down                    # stop everything (data stays in the db_data volume)
+```
+
+Notes:
+
+- The loaders write the CSV to `./data` on your machine (bind mount `./data:/app/data`), so both
+  options share the same downloaded file.
+- The container runs as user `app` with uid 1000. On Linux, if your own uid is not 1000
+  (`id -u`), the container may not be able to write to `./data`.
+- **Database host.** `DATABASE_URL` in `.env` points at `localhost`, which is right for
+  programs running on your machine. Inside the `api` container `localhost` means the container
+  itself, where no database is listening. Compose therefore sets a different `DATABASE_URL` for
+  `api`, built from the same `POSTGRES_*` variables but with host `db` (the service name, which
+  Compose resolves to the database container) and port `5432` (the container port, regardless
+  of `POSTGRES_PORT`).
+- Tests are not part of the image (no dev dependencies); run them with option B.
+- After changing code, rebuild with `docker compose up -d --build`. Dependency layers are
+  cached, so only the code layer is rebuilt unless `uv.lock` changed.
+
+### Option B: local development with uv
+
+#### Requirements
 
 - [Docker](https://docs.docker.com/get-docker/) with Docker Compose v2 (`docker compose`)
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) (it installs Python 3.12 if you
@@ -88,7 +148,7 @@ it from the ECB on your machine.
 - git
 - Port `5432` free on localhost (or see the note below)
 
-### 1. Clone and configure
+#### 1. Clone and configure
 
 ```bash
 git clone https://github.com/MWalega/ecb-hawk-dove-monitor.git
@@ -103,20 +163,20 @@ work locally; change `POSTGRES_PASSWORD` if you like, but then change it in `DAT
 > If port 5432 is already taken, set `POSTGRES_PORT` to another port (e.g. `5433`) and use the
 > same port in `DATABASE_URL` and `TEST_DATABASE_URL`.
 
-### 2. Install dependencies
+#### 2. Install dependencies
 
 ```bash
 uv sync
 ```
 
-### 3. Start the database
+#### 3. Start the database
 
 ```bash
 docker compose up -d db
 docker compose ps        # wait until the db service shows "(healthy)"
 ```
 
-### 4. Download and load the data
+#### 4. Download and load the data
 
 ```bash
 uv run python scripts/download_speeches.py   # ~56 MB into data/; skips if already present (--force to re-download)
@@ -136,7 +196,7 @@ FM.D.U2.EUR.4F.KR.DFR.LEV: inserted 10201, updated 0, unchanged 0.
 Running the loaders a second time inserts nothing (`Loaded 0 speeches`, `inserted 0`), which is
 how you can check idempotency yourself.
 
-### 5. Run the API
+#### 5. Run the API
 
 ```bash
 uv run fastapi dev app/main.py
@@ -151,7 +211,7 @@ curl http://localhost:8000/health
 
 Interactive API docs (Swagger UI) are at http://localhost:8000/docs.
 
-### 6. Run the tests
+#### 6. Run the tests
 
 The database container must be running. Tests use a separate database, `ecb_monitor_test`
 (from `TEST_DATABASE_URL`), which is created automatically on first run; they never touch the
@@ -161,7 +221,7 @@ development database.
 uv run pytest
 ```
 
-### 7. (For contributors) enable the pre-commit hooks
+#### 7. (For contributors) enable the pre-commit hooks
 
 ```bash
 uv run pre-commit install           # run ruff on every commit
@@ -253,8 +313,8 @@ Planned, **not implemented yet**:
 
 1. **Frontend**: React + TypeScript; a chart of inflation and policy rates with a timeline of
    speeches, plus speech search and a reader.
-2. **CI and packaging**: Dockerfile for the API and a GitHub Actions pipeline (lint, tests
-   against a Postgres service, Docker image build).
+2. **CI**: a GitHub Actions pipeline (lint, tests against a Postgres service, Docker image
+   build). The Dockerfile already exists.
 3. **Embeddings and semantic search**: speech embeddings stored with pgvector, semantic and
    hybrid search, and retrieval-augmented answers with citations to specific speeches.
 4. **Hawkish/dovish model**: a model that scores speeches on a hawkish–dovish scale, validated
