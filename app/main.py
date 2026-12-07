@@ -176,4 +176,3 @@ def read_series(
         unit=series_def.unit,
         observations=[ObservationRead(date=o.date, value=o.value) for o in observations],
     )
-import os
