@@ -3,10 +3,12 @@
 import datetime
 
 from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, or_
 from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session, select
 
+from app.config import CORS_ORIGINS
 from app.db import get_session
 from app.models import Observation, SeriesDefinition, Speaker, Speech, SpeechSpeaker
 from app.schemas import (
@@ -21,6 +23,14 @@ from app.schemas import (
 )
 
 app = FastAPI(title="ECB Hawk/Dove Monitor")
+
+# Browsers only let a page from another origin (the frontend) read our responses if we
+# allow that origin explicitly. The API is read-only, so GET is the only method needed.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_methods=["GET"],
+)
 
 SNIPPET_LENGTH = 240
 
