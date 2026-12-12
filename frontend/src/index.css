@@ -1,6 +1,13 @@
+/* Shared colours and sizes. A dark mode later only needs a second set of these values. */
 :root {
   --color-text: #1f2933;
+  --color-muted: #52606d;
   --color-background: #ffffff;
+  --color-border: #cbd2d9;
+  --color-accent: #1d4ed8;
+  --color-error: #9b1c1c;
+  --color-error-background: #fdecec;
+  --radius: 0.375rem;
 
   color: var(--color-text);
   background: var(--color-background);
@@ -12,8 +19,27 @@ body {
   margin: 0;
 }
 
-main {
-  max-width: 60rem;
-  margin: 0 auto;
-  padding: 1.5rem;
+a {
+  color: var(--color-accent);
+}
+
+button,
+input,
+select {
+  box-sizing: border-box;
+  height: 2.375rem;
+  padding: 0.375rem 0.625rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  color: inherit;
+  background: var(--color-background);
+  font: inherit;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
 }

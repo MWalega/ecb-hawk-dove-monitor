@@ -1,9 +1,21 @@
+import { Link, Route, Routes } from "react-router";
+import styles from "./App.module.css";
+import { StatusMessage } from "./components/StatusMessage";
+import { SpeechesPage } from "./pages/SpeechesPage";
+
 function App() {
   return (
-    <main>
-      <h1>ECB Hawk/Dove Monitor</h1>
-      <p>The speech list will appear here.</p>
-    </main>
+    <>
+      <header className={styles.header}>
+        <Link to="/">ECB Hawk/Dove Monitor</Link>
+      </header>
+      <main className={styles.main}>
+        <Routes>
+          <Route path="/" element={<SpeechesPage />} />
+          <Route path="*" element={<StatusMessage kind="error" message="Page not found." />} />
+        </Routes>
+      </main>
+    </>
   );
 }
 
