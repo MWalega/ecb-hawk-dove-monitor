@@ -1,0 +1,22 @@
+/* Narrower than the list: long text is easier to read in short lines. */
+.article {
+  max-width: 42rem;
+  margin-top: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+.title {
+  margin: 0;
+  line-height: 1.25;
+}
+
+.subtitle {
+  margin: 0.5rem 0 0;
+  font-size: 1.125rem;
+}
+
+.meta {
+  margin: 0.5rem 0 1.5rem;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}

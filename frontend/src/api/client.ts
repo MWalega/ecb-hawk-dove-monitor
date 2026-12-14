@@ -48,6 +48,10 @@ export async function fetchJson<T>(path: string, signal: AbortSignal): Promise<T
   return (await response.json()) as T;
 }
 
+export function speechPath(id: string): string {
+  return `/speeches/${encodeURIComponent(id)}`;
+}
+
 /** Build the /speeches path, leaving out empty filters (an empty date would be a 422). */
 export function speechesPath(query: SpeechesQuery): string {
   const params = new URLSearchParams();
