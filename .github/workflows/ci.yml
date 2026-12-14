@@ -76,6 +76,39 @@ jobs:
       - name: Run tests
         run: uv run pytest -v
 
+  frontend:
+    name: Frontend (lint, types, build)
+    runs-on: ubuntu-latest
+    # All "run" steps below execute inside frontend/.
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Like "uv sync --locked": installs exactly what package-lock.json says, or fails.
+      - name: Install dependencies
+        run: npm ci
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Prettier format check
+        run: npm run format:check
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
   docker:
     name: Docker image build
     needs: [lint, test]
