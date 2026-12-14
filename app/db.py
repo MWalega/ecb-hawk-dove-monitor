@@ -1,15 +1,11 @@
 """Database engine and session management."""
 
-import os
 from collections.abc import Generator
-from pathlib import Path
 
-from dotenv import load_dotenv
 from sqlmodel import Session, SQLModel, create_engine
 
-load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+from app.config import DATABASE_URL
 
-DATABASE_URL = os.environ["DATABASE_URL"]
 ENGINE = create_engine(DATABASE_URL)
 
 

@@ -4,10 +4,10 @@
 
 Analysing European Central Bank (ECB) communication against macroeconomic data.
 
-> **Status:** early stage. What exists today is a data pipeline and a read-only REST API
-> (speeches, speakers, inflation and policy-rate series), runnable either locally with uv or
-> fully in Docker, with a GitHub Actions CI pipeline. There is no frontend and no
-> hawkish/dovish model yet; see [Roadmap](#roadmap).
+> **Status:** early stage. What exists today is a data pipeline, a read-only REST API
+> (speeches, speakers, inflation and policy-rate series) and a first React frontend for
+> browsing and reading speeches, with a GitHub Actions CI pipeline. There is no chart of the
+> macro series and no hawkish/dovish model yet; see [Roadmap](#roadmap).
 
 ## Overview and motivation
 
@@ -33,7 +33,10 @@ issues and provenance instead of hiding them (see [Data quality notes](#data-qua
   non-root user); Compose runs it as the `api` service next to `db`
 - **pytest**: unit and integration tests against a separate test database
 - **ruff** (lint and format), run through **pre-commit**
-- **GitHub Actions** CI: lint, tests against a Postgres service container, Docker image build
+- **React 19 + TypeScript**, built with **Vite**; React Router for pages, CSS Modules for
+  styling, ESLint and Prettier for code quality, API types generated from OpenAPI
+- **GitHub Actions** CI: lint, tests against a Postgres service container, frontend checks,
+  Docker image build
 
 ```
  ECB speeches CSV ──► scripts/download_speeches.py ──► data/all_ECB_speeches.csv
@@ -44,7 +47,8 @@ issues and provenance instead of hiding them (see [Data quality notes](#data-qua
  ECB Data Portal API ─────────────────────────► scripts/load_series.py ──► PostgreSQL (Docker)
                                                                            ▲
                                                                            │ SQLModel
-                                                               FastAPI (app/main.py) ◄── HTTP clients
+                                                               FastAPI (app/main.py) ◄── React frontend (frontend/),
+                                                                                        other HTTP clients
 ```
 
 The loader scripts are idempotent: running one twice does not duplicate rows. Speeches use the
@@ -54,9 +58,10 @@ Repository layout:
 
 | Path       | Contents                                                                    |
 |------------|-----------------------------------------------------------------------------|
-| `app/`     | FastAPI app (`main.py`), table models (`models.py`), response schemas (`schemas.py`), engine/session (`db.py`) |
+| `app/`     | FastAPI app (`main.py`), table models (`models.py`), response schemas (`schemas.py`), engine/session (`db.py`), settings (`config.py`) |
 | `scripts/` | Download and load scripts for speeches and macro series                     |
 | `tests/`   | pytest unit and integration tests, plus fixtures                            |
+| `frontend/` | React + TypeScript app: `src/pages/` (one file per view), `src/components/`, `src/hooks/`, `src/api/` (API client and generated types) |
 | `data/`    | Downloaded source files (gitignored, not committed)                         |
 | `Dockerfile`, `.dockerignore`, `docker-compose.yml` | API image and the `db` + `api` services |
 | `.github/workflows/ci.yml` | CI pipeline (GitHub Actions) |
@@ -95,6 +100,9 @@ There are two ways to run the project:
 - **[Local development with uv](#option-b-local-development-with-uv)**: only the database runs
   in Docker; the API, loaders and tests run on your machine. Needed for running tests and for
   development.
+
+Both options give you the API. The [frontend](#frontend) runs on your machine with Node.js and
+works with either of them.
 
 ### Option A: everything in Docker
 
@@ -240,6 +248,7 @@ Every push and pull request to `main` runs `.github/workflows/ci.yml` on GitHub 
 |----------|-------------------------------------------------------------------------------------|
 | `lint`   | `ruff check` and `ruff format --check` (ruff version from `uv.lock`)                |
 | `test`   | `pytest` against a `pgvector/pgvector:pg17` service container; the test database is created by `tests/conftest.py` |
+| `frontend` | ESLint, Prettier check, TypeScript type check and production build of `frontend/`  |
 | `docker` | Builds the API image (not pushed to any registry); runs only if `lint` and `test` pass |
 
 To reproduce CI locally:
@@ -249,7 +258,48 @@ uv sync --locked
 uv run ruff check . && uv run ruff format --check .
 uv run pytest
 docker build -t ecb-hawk-dove-monitor-api:ci .
+(cd frontend && npm ci && npm run lint && npm run format:check && npm run typecheck && npm run build)
 ```
+
+### Frontend
+
+Requirements: [Node.js](https://nodejs.org/) 26 (the version in `frontend/.nvmrc`; with nvm, run
+`nvm install` inside `frontend/`) and the API running on port 8000 (option A or B).
+
+```bash
+cd frontend
+cp .env.example .env     # VITE_API_URL, the address of the API
+npm ci                   # install the exact versions from package-lock.json
+npm run dev              # http://localhost:5173, Ctrl+C to stop
+```
+
+What is there today:
+
+- `/`: list of speeches with filters (speaker, date range, word) and pagination. The filters are
+  part of the URL, so a filtered list can be bookmarked or shared.
+- `/speeches/<id>`: one speech with its full text.
+
+| Command | What it does |
+|---------|--------------|
+| `npm run dev` | Development server that reloads on save |
+| `npm run lint` | ESLint; warnings fail too |
+| `npm run format` / `npm run format:check` | Format with Prettier / only check |
+| `npm run typecheck` | TypeScript type check |
+| `npm run build` | Type check and production build into `dist/` |
+| `npm run generate:api` | Regenerate `src/api/schema.d.ts` from the running API |
+
+Notes:
+
+- **API types are generated, not written by hand.** After changing `app/schemas.py` or an
+  endpoint, restart the API (option A: `docker compose up -d --build`), run
+  `npm run generate:api` and commit the result. `npm run typecheck` then shows what to adapt.
+- **`VITE_*` variables are public.** They are built into the JavaScript sent to the browser, so
+  never put secrets there.
+- **CORS.** The API only lets browsers read its responses from the origins listed in
+  `CORS_ORIGINS` in the root `.env` (comma-separated, default `http://localhost:5173`). Open the
+  app at `localhost`, not `127.0.0.1`: to a browser these are different origins.
+- TypeScript is kept at 5.9 because `openapi-typescript` does not support newer versions yet.
+- If the page does not match the code, restart `npm run dev`.
 
 ## API endpoints
 
@@ -323,6 +373,8 @@ are skipped and counted in the loader output (`N malformed rows`); they are not 
   speech, the corrected row is loaded as a new speech and the old one stays.
 - The series loader inserts and updates observations but never deletes ones that disappear from
   the API.
+- The source text of speeches has no line breaks. The frontend starts a new paragraph wherever
+  there are two or more spaces in a row, so paragraphs are approximate.
 - Observations are stored with the start date of their period: monthly HICP values are dated on
   the first day of the month.
 - `q` in `/speeches` is a case-insensitive substring match (SQL `ILIKE`), not full-text search:
@@ -334,8 +386,8 @@ are skipped and counted in the loader output (`N malformed rows`); they are not 
 
 Planned, **not implemented yet**:
 
-1. **Frontend**: React + TypeScript; a chart of inflation and policy rates with a timeline of
-   speeches, plus speech search and a reader.
+1. **Frontend chart**: inflation and policy rates with a timeline of speeches, next to the
+   existing speech list and reader.
 2. **Embeddings and semantic search**: speech embeddings stored with pgvector, semantic and
    hybrid search, and retrieval-augmented answers with citations to specific speeches.
 3. **Hawkish/dovish model**: a model that scores speeches on a hawkish–dovish scale, validated

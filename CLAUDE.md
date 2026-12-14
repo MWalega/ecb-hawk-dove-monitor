@@ -26,7 +26,8 @@ I'm learning: 5 years in model risk management at a bank, Python is rusty, git/b
 - Python 3.12+, dependencies managed with **uv** (`uv add`, `uv run`). No pip and no requirements.txt.
 - **ruff** for linting and formatting, run through **pre-commit** before every commit.
 - **pytest** for tests. Tests use a separate database (different `POSTGRES_DB`/`DATABASE_URL`), never the development database.
-- Layout: `app/` (FastAPI app, models, db), `scripts/` (download/load data), `tests/`, `data/` (gitignored).
+- Layout: `app/` (FastAPI app, models, db), `scripts/` (download/load data), `tests/`, `data/` (gitignored), `frontend/` (React + TypeScript app).
+- Frontend: **npm** (`npm ci`), **ESLint** + **Prettier**, API types generated with `npm run generate:api` (never edit `src/api/schema.d.ts` by hand).
 - Secrets (e.g. API keys) go in `.env`, which is gitignored. Commit a `.env.example` instead.
 - Database access through SQLModel. Loader scripts must be idempotent: running one twice must not duplicate rows.
 - Type hints everywhere. Keep functions small and readable, since I need to understand them.
@@ -41,7 +42,9 @@ I'm learning: 5 years in model risk management at a bank, Python is rusty, git/b
 - Macro data pipeline: `app/models.py` (`SeriesDefinition`, `Observation`, composite PK `series_key+date`), `scripts/load_series.py` (idempotent upsert against the ECB Data Portal API: HICP inflation + deposit facility rate), `GET /series`, `GET /series/{key}` (date range filter).
 - Tests: `pytest` with a separate `ecb_monitor_test` database (same Postgres container), unit tests for pure parsing functions, integration tests for all endpoints and loader idempotency.
 - Docker: multi-stage `Dockerfile` (uv builder stage installs deps from `uv.lock` without dev deps, deps layer before code layer; slim runtime stage without uv, non-root user `app` uid 1000), `.dockerignore` (no `.env`, `.venv`, `data/`, `.git`, caches, tests), compose `api` service (waits for healthy `db`, port 8000, healthcheck on `/health`, `./data` bind-mounted). Loaders run in containers via `docker compose run --rm api python scripts/<loader>.py`.
-- CI: `.github/workflows/ci.yml` on push/PR to `main`. Jobs: `lint` (`ruff check` + `ruff format --check` via `uv run`, setup-uv with cache), `test` (pytest against a `pgvector/pgvector:pg17` service container, `DATABASE_URL`/`TEST_DATABASE_URL` set in the job `env`), `docker` (buildx build of the api image, no push, GHA layer cache; `needs: [lint, test]`). CI status badge at the top of README.
+- CI: `.github/workflows/ci.yml` on push/PR to `main`. Jobs: `lint` (`ruff check` + `ruff format --check` via `uv run`, setup-uv with cache), `test` (pytest against a `pgvector/pgvector:pg17` service container, `DATABASE_URL`/`TEST_DATABASE_URL` set in the job `env`), `frontend` (Node from `.nvmrc`, `npm ci`, ESLint, Prettier check, type check, build), `docker` (buildx build of the api image, no push, GHA layer cache; `needs: [lint, test]`). CI status badge at the top of README.
+- CORS: `CORSMiddleware` with origins from `CORS_ORIGINS` (`app/config.py`, default `http://localhost:5173`), GET only, tested in `tests/test_cors.py`.
+- Frontend (`frontend/`, Vite + React + TypeScript, React Router): `/` speech list (filters: speaker/date range/word, pagination, loading/error/empty states) and `/speeches/:id` speech reader. `src/api/client.ts` is the only place calling `fetch`; `src/hooks/useApi.ts` wraps `fetch` + `useEffect` with request cancellation.
 
 **Key decisions:**
 - **PostgreSQL (pgvector image) in Docker from the start**, not SQLite first — needed later for embeddings anyway, avoids a migration mid-project.
@@ -53,5 +56,11 @@ I'm learning: 5 years in model risk management at a bank, Python is rusty, git/b
 - Schema changes so far handled by `drop_all`/`create_all` + reload from source (CSV/API) — fine while everything is reproducible from source; proper Alembic migrations will be needed once the DB holds non-reproducible data (e.g. expensive hawkish/dovish scores) or runs in more than one environment.
 - **CI tests run on the runner against a Postgres service container**, not `docker compose` in CI — mirrors the local setup (`localhost:5432`, separate test DB created by `conftest.py`), no code changes. The CI DB password is a plain value in the workflow (throwaway container), GitHub Secrets are reserved for real keys.
 - **ruff runs via `uv run` (version pinned in `uv.lock`)**, not a separate ruff action — one ruff version locally, in pre-commit and in CI (keep the pre-commit `rev` in step with `uv.lock`). `uv sync --locked` makes CI fail on a stale lockfile.
+- **CORS allowlist, never `"*"`** — least privilege; matters once the API triggers paid LLM calls.
+- **API types generated from FastAPI's OpenAPI schema** (`openapi-typescript`, output committed) — `app/schemas.py` stays the single source of truth. TypeScript is pinned to 5.9 because the generator requires `^5`.
+- **Filters and page live in the URL**, not in component state — Back/refresh/shared links work, and the future AI agent can change filters by changing the URL.
+- **Plain `fetch` + `useEffect` first** (to learn the basics); consider TanStack Query when the chart and the list start sharing data.
+- **CSS Modules + CSS variables**, not Tailwind or a component library — plain CSS, no extra dependency, variables prepare for dark mode.
+- **Speech paragraphs are split in the frontend** on runs of 2+ spaces (the CSV has no line breaks) — a display heuristic, stored data stays unchanged.
 
-**Next:** React + TypeScript frontend (chart + speech timeline + search); add a frontend job to CI when it lands.
+**Next:** chart of inflation and policy rates with a timeline of speeches. Not done yet: frontend tests, frontend in Docker, CI check that the generated API types are up to date.

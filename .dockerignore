@@ -23,5 +23,8 @@ Dockerfile
 docker-compose.yml
 *.md
 
+# The frontend is a separate app, not part of the API image
+frontend/
+
 # Tests run on the host / in CI, not in the runtime image
 tests/

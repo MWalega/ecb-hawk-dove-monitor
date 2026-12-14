@@ -1,0 +1,14 @@
+.info,
+.error {
+  padding: 1rem;
+  border-radius: var(--radius);
+}
+
+.info {
+  color: var(--color-muted);
+}
+
+.error {
+  color: var(--color-error);
+  background: var(--color-error-background);
+}
