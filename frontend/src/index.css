@@ -9,6 +9,21 @@
   --color-error-background: #fdecec;
   --radius: 0.375rem;
 
+  /* Chart colours (categorical palette checked for colour-blind separation).
+     Series use the first two slots; speakers the next six, so no colour means two things. */
+  --chart-hicp: #257de0;
+  --chart-dfr: #f47230;
+  --chart-target: #52606d;
+  --chart-grid: #e4e7eb;
+  --chart-speaker-1: #00b894;
+  --chart-speaker-2: #f2a600;
+  --chart-speaker-3: #ee7fac;
+  --chart-speaker-4: #008a17;
+  --chart-speaker-5: #6a4ce2;
+  --chart-speaker-6: #ec4647;
+  --chart-speaker-other: #9aa5b1;
+  --chart-speaker-all: #3e4c59;
+
   color: var(--color-text);
   background: var(--color-background);
   font-family: system-ui, sans-serif;

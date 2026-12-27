@@ -10,7 +10,9 @@ from app.db import ENGINE, init_db
 from app.models import Observation, SeriesDefinition
 
 SERIES_KEYS = [
-    "ICP.M.U2.N.000000.4.ANR",
+    # HICP moved from the ICP dataflow (last value December 2025) to the HICP dataflow in 2026,
+    # when the ECOICOP 2 classification came in. The new series also covers the history.
+    "HICP.M.U2.N.000000.4D0.ANR",
     "FM.D.U2.EUR.4F.KR.DFR.LEV",
 ]
 
@@ -59,9 +61,12 @@ def parse_series_response(payload: dict) -> ParsedSeries:
 
     observations = []
     for index_str, obs_values in series_data["observations"].items():
+        value = obs_values[0]
+        if value is None:
+            continue  # Periods listed without a value (e.g. before the series starts).
         period = periods[int(index_str)]
         obs_date = date_type.fromisoformat(period["start"][:10])
-        observations.append((obs_date, obs_values[0]))
+        observations.append((obs_date, value))
     observations.sort()
 
     return ParsedSeries(

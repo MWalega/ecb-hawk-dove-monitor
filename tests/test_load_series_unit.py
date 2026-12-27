@@ -30,3 +30,13 @@ def test_parse_series_response() -> None:
         (date(2025, 11, 1), 2.1),
         (date(2025, 12, 1), 1.9),
     ]
+
+
+def test_parse_series_response_skips_periods_without_value() -> None:
+    payload = json.loads((FIXTURES_DIR / "icp_sample_response.json").read_text())
+    series = next(iter(payload["dataSets"][0]["series"].values()))
+    series["observations"]["0"][0] = None  # The API lists some periods with no value.
+
+    parsed = parse_series_response(payload)
+
+    assert parsed.observations == [(date(2025, 11, 1), 2.1), (date(2025, 12, 1), 1.9)]

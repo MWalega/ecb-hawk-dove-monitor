@@ -1,11 +1,38 @@
 .header {
-  padding: 1rem 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 0 1.5rem;
   border-bottom: 1px solid var(--color-border);
+}
+
+.brand {
+  padding: 1rem 0;
+  color: inherit;
   font-weight: 600;
+  text-decoration: none;
+}
+
+.nav {
+  display: flex;
+  gap: 1rem;
+}
+
+.tab {
+  padding: 1rem 0.25rem;
+  border-bottom: 2px solid transparent;
+  color: var(--color-muted);
+  text-decoration: none;
+}
+
+.activeTab {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-text);
 }
 
 .main {
-  max-width: 60rem;
+  max-width: 72rem;
   margin: 0 auto;
   padding: 1.5rem;
 }

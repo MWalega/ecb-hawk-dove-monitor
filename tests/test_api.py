@@ -1,6 +1,9 @@
 """Integration tests for the FastAPI endpoints, against the test database."""
 
+import datetime
+
 from fastapi.testclient import TestClient
+from sqlmodel import Session
 
 from app.models import SeriesDefinition, Speech
 
@@ -117,6 +120,70 @@ def test_list_speeches_unknown_speaker_returns_empty(
     assert body["results"] == []
 
 
+def test_speech_timeline_returns_all_speeches_oldest_first(
+    client: TestClient, sample_speeches: list[Speech]
+) -> None:
+    response = client.get("/speeches/timeline")
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body) == 13
+    dates = [item["date"] for item in body]
+    assert dates == sorted(dates)
+    assert body[0] == {
+        "id": sample_speeches[0].id,
+        "date": "2019-04-07",
+        "title": "Forward guidance",
+        "speakers": ["Mario Draghi"],
+    }
+
+
+def test_speech_timeline_has_no_page_limit(client: TestClient, session: Session) -> None:
+    # More speeches than the largest page of /speeches (100) must all come back.
+    for day in range(150):
+        session.add(
+            Speech(
+                date=datetime.date(2020, 1, 1) + datetime.timedelta(days=day),
+                title=f"Speech {day}",
+                speakers_raw="Nobody",
+            )
+        )
+    session.commit()
+    response = client.get("/speeches/timeline")
+    assert len(response.json()) == 150
+
+
+def test_speech_timeline_lists_every_speaker(
+    client: TestClient, sample_speeches: list[Speech]
+) -> None:
+    body = client.get("/speeches/timeline").json()
+    joint = next(item for item in body if item["title"] == "Joint remarks on inflation")
+    assert sorted(joint["speakers"]) == ["Christine Lagarde", "Philip Lane"]
+
+
+def test_speech_timeline_date_range(client: TestClient, sample_speeches: list[Speech]) -> None:
+    response = client.get(
+        "/speeches/timeline", params={"date_from": "2021-01-01", "date_to": "2022-12-31"}
+    )
+    assert len(response.json()) == 6
+
+
+def test_speech_timeline_date_from_after_date_to(
+    client: TestClient, sample_speeches: list[Speech]
+) -> None:
+    response = client.get(
+        "/speeches/timeline", params={"date_from": "2022-01-01", "date_to": "2021-01-01"}
+    )
+    assert response.status_code == 422
+
+
+def test_speech_timeline_is_gzipped_on_request(
+    client: TestClient, sample_speeches: list[Speech]
+) -> None:
+    response = client.get("/speeches/timeline", headers={"Accept-Encoding": "gzip"})
+    assert response.headers["content-encoding"] == "gzip"
+    assert len(response.json()) == 13  # The client decompresses transparently.
+
+
 def test_list_speakers(client: TestClient, sample_speeches: list[Speech]) -> None:
     response = client.get("/speakers")
     assert response.status_code == 200
@@ -181,3 +248,37 @@ def test_read_series_date_from_after_date_to(
         "/series/TEST.M.X.1", params={"date_from": "2023-04-01", "date_to": "2023-01-01"}
     )
     assert response.status_code == 422
+
+
+def read_step_series(client: TestClient, **params: str) -> list[tuple[str, float]]:
+    response = client.get("/series/TEST.D.STEP.1", params=params)
+    assert response.status_code == 200
+    return [(o["date"], o["value"]) for o in response.json()["observations"]]
+
+
+def test_read_series_returns_every_observation_by_default(
+    client: TestClient, step_series: SeriesDefinition
+) -> None:
+    assert len(read_step_series(client)) == 7
+
+
+def test_read_series_changes_only(client: TestClient, step_series: SeriesDefinition) -> None:
+    # First observation, each change, and the last observation (so a step line reaches it).
+    assert read_step_series(client, changes_only="true") == [
+        ("2023-01-01", 2.0),
+        ("2023-01-03", 2.5),
+        ("2023-01-06", 3.0),
+        ("2023-01-07", 3.0),
+    ]
+
+
+def test_read_series_changes_only_keeps_value_in_effect_at_range_start(
+    client: TestClient, step_series: SeriesDefinition
+) -> None:
+    # 2.5 was set on 01-03; the range starts later, but the rate in effect must be there.
+    assert read_step_series(
+        client, changes_only="true", date_from="2023-01-04", date_to="2023-01-06"
+    ) == [
+        ("2023-01-04", 2.5),
+        ("2023-01-06", 3.0),
+    ]

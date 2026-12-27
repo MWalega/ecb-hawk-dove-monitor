@@ -55,6 +55,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/speeches/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Speech Timeline
+         * @description All speeches in the date range, oldest first, without pagination or contents.
+         */
+        get: operations["list_speech_timeline_speeches_timeline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/speeches/{speech_id}": {
         parameters: {
             query?: never;
@@ -222,6 +242,23 @@ export interface components {
             /** Speakers */
             speakers: string[];
         };
+        /**
+         * SpeechTimelineItem
+         * @description Lightweight speech for the timeline: no contents, no snippet.
+         */
+        SpeechTimelineItem: {
+            /** Id */
+            id: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Title */
+            title: string;
+            /** Speakers */
+            speakers: string[];
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -320,6 +357,38 @@ export interface operations {
             };
         };
     };
+    list_speech_timeline_speeches_timeline_get: {
+        parameters: {
+            query?: {
+                date_from?: string | null;
+                date_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeechTimelineItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_speech_speeches__speech_id__get: {
         parameters: {
             query?: never;
@@ -376,6 +445,8 @@ export interface operations {
             query?: {
                 date_from?: string | null;
                 date_to?: string | null;
+                /** @description Return only observations where the value changes, plus the first and last one in the range. Meant for step-like series such as policy rates. */
+                changes_only?: boolean;
             };
             header?: never;
             path: {
