@@ -1,5 +1,5 @@
 /** The only place that talks to the backend: address, errors and URL building. */
-import type { SpeechesQuery } from "./types";
+import type { SeriesQuery, SpeechesQuery, SpeechTimelineQuery } from "./types";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -52,13 +52,26 @@ export function speechPath(id: string): string {
   return `/speeches/${encodeURIComponent(id)}`;
 }
 
-/** Build the /speeches path, leaving out empty filters (an empty date would be a 422). */
-export function speechesPath(query: SpeechesQuery): string {
+/** Add query parameters to a path, leaving out empty ones (an empty date would be a 422). */
+function withQuery(path: string, query: object): string {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(query)) {
     if (value !== undefined && value !== null && value !== "") {
       params.set(name, String(value));
     }
   }
-  return `/speeches?${params}`;
+  const search = params.toString();
+  return search ? `${path}?${search}` : path;
+}
+
+export function speechesPath(query: SpeechesQuery): string {
+  return withQuery("/speeches", query);
+}
+
+export function speechTimelinePath(query: SpeechTimelineQuery = {}): string {
+  return withQuery("/speeches/timeline", query);
+}
+
+export function seriesPath(key: string, query: SeriesQuery = {}): string {
+  return withQuery(`/series/${encodeURIComponent(key)}`, query);
 }

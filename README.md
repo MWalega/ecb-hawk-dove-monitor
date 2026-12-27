@@ -5,9 +5,10 @@
 Analysing European Central Bank (ECB) communication against macroeconomic data.
 
 > **Status:** early stage. What exists today is a data pipeline, a read-only REST API
-> (speeches, speakers, inflation and policy-rate series) and a first React frontend for
-> browsing and reading speeches, with a GitHub Actions CI pipeline. There is no chart of the
-> macro series and no hawkish/dovish model yet; see [Roadmap](#roadmap).
+> (speeches, speakers, inflation and policy-rate series) and a React frontend with a chart of
+> inflation and the deposit facility rate next to a timeline of speeches, plus a speech list
+> and reader, with a GitHub Actions CI pipeline. There is no hawkish/dovish model yet; see
+> [Roadmap](#roadmap).
 
 ## Overview and motivation
 
@@ -61,7 +62,7 @@ Repository layout:
 | `app/`     | FastAPI app (`main.py`), table models (`models.py`), response schemas (`schemas.py`), engine/session (`db.py`), settings (`config.py`) |
 | `scripts/` | Download and load scripts for speeches and macro series                     |
 | `tests/`   | pytest unit and integration tests, plus fixtures                            |
-| `frontend/` | React + TypeScript app: `src/pages/` (one file per view), `src/components/`, `src/hooks/`, `src/api/` (API client and generated types) |
+| `frontend/` | React + TypeScript app: `src/pages/` (one file per view), `src/components/`, `src/hooks/`, `src/api/` (API client and generated types), `src/dashboard/` (chart view state and pure data transforms, with Vitest tests) |
 | `data/`    | Downloaded source files (gitignored, not committed)                         |
 | `Dockerfile`, `.dockerignore`, `docker-compose.yml` | API image and the `db` + `api` services |
 | `.github/workflows/ci.yml` | CI pipeline (GitHub Actions) |
@@ -74,7 +75,7 @@ provenance column), `series_definition`, `observation`.
 | Data | Source | Used for |
 |------|--------|----------|
 | Speeches by ECB Executive Board members (one `\|`-separated UTF-8 CSV) | [ECB speeches dataset](https://www.ecb.europa.eu/press/key/html/downloads.en.html), file [`all_ECB_speeches.csv`](https://www.ecb.europa.eu/press/key/shared/data/all_ECB_speeches.csv) | `speech`, `speaker` tables |
-| HICP, overall index, annual rate of change, euro area (monthly) | [ECB Data Portal](https://data.ecb.europa.eu/), series `ICP.M.U2.N.000000.4.ANR`, via the ECB Data Portal API (`https://data-api.ecb.europa.eu/service/data`) | `observation` table |
+| HICP, overall index, annual rate of change, euro area (monthly) | [ECB Data Portal](https://data.ecb.europa.eu/), series `HICP.M.U2.N.000000.4D0.ANR`, via the ECB Data Portal API (`https://data-api.ecb.europa.eu/service/data`) | `observation` table |
 | ECB deposit facility rate (daily) | ECB Data Portal, series `FM.D.U2.EUR.4F.KR.DFR.LEV` | `observation` table |
 
 **Terms of use.** The source data is not redistributed in this repository; the scripts download
@@ -201,7 +202,7 @@ Expected output on a first run (counts grow as the ECB publishes new data):
 ```
 Loaded 3098 speeches, created 28 new speakers (9 with speaker inferred from title/subtitle).
 Skipped 0 already-loaded speeches, 1 malformed rows.
-ICP.M.U2.N.000000.4.ANR: inserted 348, updated 0, unchanged 0.
+HICP.M.U2.N.000000.4D0.ANR: inserted 359, updated 0, unchanged 0.
 FM.D.U2.EUR.4F.KR.DFR.LEV: inserted 10201, updated 0, unchanged 0.
 ```
 
@@ -248,7 +249,7 @@ Every push and pull request to `main` runs `.github/workflows/ci.yml` on GitHub 
 |----------|-------------------------------------------------------------------------------------|
 | `lint`   | `ruff check` and `ruff format --check` (ruff version from `uv.lock`)                |
 | `test`   | `pytest` against a `pgvector/pgvector:pg17` service container; the test database is created by `tests/conftest.py` |
-| `frontend` | ESLint, Prettier check, TypeScript type check and production build of `frontend/`  |
+| `frontend` | ESLint, Prettier check, TypeScript type check, Vitest unit tests and production build of `frontend/` |
 | `docker` | Builds the API image (not pushed to any registry); runs only if `lint` and `test` pass |
 
 To reproduce CI locally:
@@ -258,7 +259,7 @@ uv sync --locked
 uv run ruff check . && uv run ruff format --check .
 uv run pytest
 docker build -t ecb-hawk-dove-monitor-api:ci .
-(cd frontend && npm ci && npm run lint && npm run format:check && npm run typecheck && npm run build)
+(cd frontend && npm ci && npm run lint && npm run format:check && npm run typecheck && npm test && npm run build)
 ```
 
 ### Frontend
@@ -275,9 +276,23 @@ npm run dev              # http://localhost:5173, Ctrl+C to stop
 
 What is there today:
 
-- `/`: list of speeches with filters (speaker, date range, word) and pagination. The filters are
-  part of the URL, so a filtered list can be bookmarked or shared.
-- `/speeches/<id>`: one speech with its full text.
+- `/` (tab **Chart**): HICP inflation (monthly line) and the ECB deposit facility rate (step
+  line) on one percent axis, with the 2% inflation target. Below it, a timeline of speeches
+  with one lane per speaker, sharing the chart's time axis. Hover a marker for the date,
+  speakers and title; click it to open the speech.
+  - Controls: date range (presets *Whole period*, *Last 5 years*, *2022–2023*, or two dates),
+    which series to show, and which speakers get a lane. The default is the current Executive
+    Board, taken as the six speakers who spoke most recently; *All speakers* shows one combined
+    lane with see-through markers.
+  - The view is part of the URL, e.g.
+    `/?from=2022-01-01&to=2023-12-31&speaker=Christine%20Lagarde&hide=dfr`, so it can be shared.
+    Defaults are left out. Parameters: `from`, `to` (`YYYY-MM-DD`), `speakers=all` or
+    `speakers=none` or one `speaker=<name>` per speaker, `hide=hicp|dfr`.
+  - The full history is loaded once; changing the view only filters it in the browser.
+- `/speeches` (tab **Speeches**): list of speeches with filters (speaker, date range, word) and
+  pagination. The filters are part of the URL, so a filtered list can be bookmarked or shared.
+- `/speeches/<id>`: one speech with its full text. "Back" returns to the chart or the list
+  you came from, in the same view.
 
 | Command | What it does |
 |---------|--------------|
@@ -285,6 +300,7 @@ What is there today:
 | `npm run lint` | ESLint; warnings fail too |
 | `npm run format` / `npm run format:check` | Format with Prettier / only check |
 | `npm run typecheck` | TypeScript type check |
+| `npm test` | Vitest unit tests (once); `npx vitest` keeps watching and reruns on save |
 | `npm run build` | Type check and production build into `dist/` |
 | `npm run generate:api` | Regenerate `src/api/schema.d.ts` from the running API |
 
@@ -299,6 +315,15 @@ Notes:
   `CORS_ORIGINS` in the root `.env` (comma-separated, default `http://localhost:5173`). Open the
   app at `localhost`, not `127.0.0.1`: to a browser these are different origins.
 - TypeScript is kept at 5.9 because `openapi-typescript` does not support newer versions yet.
+- **Dashboard state lives in one place**: `src/dashboard/view.ts` defines the `DashboardView`
+  type and how it is read from and written to the URL. Every change goes through
+  `applyViewPatch`, which validates it. The future AI agent is meant to read and change the
+  screen through this same function.
+- **Chart colours are CSS variables** (`--chart-*` in `src/index.css`), read once by
+  `src/dashboard/theme.ts` because ECharts draws on a canvas. A dark mode only needs a second
+  set of values.
+- `npm run build` warns that the JavaScript bundle is over 500 kB (about 255 kB gzipped):
+  mostly ECharts, even with only the line and scatter charts registered.
 - If the page does not match the code, restart `npm run dev`.
 
 ## API endpoints
@@ -310,11 +335,14 @@ All endpoints are read-only `GET` requests and return JSON.
 | `/health` | Checks the database connection; returns 503 if it is unavailable | – |
 | `/speakers` | Speakers with speech count and first/last speech date, ordered by count | – |
 | `/speeches` | Paginated list of speeches (newest first) with a 240-character snippet | `speaker` (name, case-insensitive substring), `date_from`, `date_to` (`YYYY-MM-DD`), `q` (substring in title or text), `limit` (1–100, default 20), `offset` (default 0) |
+| `/speeches/timeline` | All speeches in the range, oldest first, without pagination and without text (id, date, title, speakers), for the chart timeline | `date_from`, `date_to` |
 | `/speeches/{id}` | One speech with full text; 404 if it does not exist | – |
 | `/series` | Available macro series with metadata | – |
-| `/series/{key}` | Observations of one series, ordered by date; 404 for an unknown key | `date_from`, `date_to` |
+| `/series/{key}` | Observations of one series, ordered by date; 404 for an unknown key | `date_from`, `date_to`, `changes_only` (`true`: only the first observation in the range, each change of value and the last one; about 65 points instead of 10,000 for the daily deposit rate) |
 
-`date_from` later than `date_to` returns 422.
+`date_from` later than `date_to` returns 422. Responses over 1 kB are gzip-compressed when the
+client asks for it (`Accept-Encoding: gzip`): the full timeline shrinks from about 420 kB to
+80 kB.
 
 Examples:
 
@@ -327,11 +355,15 @@ curl "http://localhost:8000/speeches?speaker=Lagarde&date_from=2022-01-01&q=infl
 
 curl http://localhost:8000/speeches/1
 
+curl "http://localhost:8000/speeches/timeline?date_from=2022-01-01&date_to=2023-12-31"
+
 curl http://localhost:8000/series
 
-curl "http://localhost:8000/series/ICP.M.U2.N.000000.4.ANR?date_from=2024-01-01&date_to=2024-06-30"
+curl "http://localhost:8000/series/HICP.M.U2.N.000000.4D0.ANR?date_from=2024-01-01&date_to=2024-06-30"
 
 curl "http://localhost:8000/series/FM.D.U2.EUR.4F.KR.DFR.LEV?date_from=2025-06-01&date_to=2025-06-03"
+
+curl "http://localhost:8000/series/FM.D.U2.EUR.4F.KR.DFR.LEV?changes_only=true"
 ```
 
 Speech ids are assigned at load time, so the speech with id `1` depends on the CSV you loaded.
@@ -375,10 +407,25 @@ are skipped and counted in the loader output (`N malformed rows`); they are not 
   the API.
 - The source text of speeches has no line breaks. The frontend starts a new paragraph wherever
   there are two or more spaces in a row, so paragraphs are approximate.
+- HICP comes from the ECB's `HICP` dataflow. The older `ICP` series
+  (`ICP.M.U2.N.000000.4.ANR`) stopped at December 2025, when the ECOICOP 2 classification came
+  in. The new series covers 1997 onwards, but its history differs from the old one by 0.1 pp
+  in 24 months. If a database still holds the old series, the loader leaves it there: it is
+  no longer used.
 - Observations are stored with the start date of their period: monthly HICP values are dated on
-  the first day of the month.
+  the first day of the month. The chart draws them there too (the usual convention, e.g. on the
+  ECB Data Portal), so the HICP line ends on the first day of the latest published month: the
+  November value is the point on 1 November, and the rest of that month has no line. The
+  latest month is usually the one before last, because Eurostat publishes HICP after the month
+  ends.
 - `q` in `/speeches` is a case-insensitive substring match (SQL `ILIKE`), not full-text search:
   no stemming and no relevance ranking.
+- `changes_only` keeps the days on which the stored daily deposit rate changes. These are the
+  dates a new rate took effect, not the dates of the Governing Council decisions, which come
+  a few days earlier.
+- The chart's "current Executive Board" is worked out from the data (the six speakers with the
+  most recent speech), not from an official list. A member who has just left stays in it
+  until their successor gives a speech. As of December 2026 it matches the actual Board.
 - Schema changes are currently handled by dropping and recreating tables and reloading from the
   source. There are no database migrations (Alembic) yet.
 
@@ -386,12 +433,10 @@ are skipped and counted in the loader output (`N malformed rows`); they are not 
 
 Planned, **not implemented yet**:
 
-1. **Frontend chart**: inflation and policy rates with a timeline of speeches, next to the
-   existing speech list and reader.
-2. **Embeddings and semantic search**: speech embeddings stored with pgvector, semantic and
+1. **Embeddings and semantic search**: speech embeddings stored with pgvector, semantic and
    hybrid search, and retrieval-augmented answers with citations to specific speeches.
-3. **Hawkish/dovish model**: a model that scores speeches on a hawkish–dovish scale, validated
+2. **Hawkish/dovish model**: a model that scores speeches on a hawkish–dovish scale, validated
    like a bank model: backtest against actual rate decisions, stability analysis and documented
    limitations.
-4. **AI agent**: a chat agent (LangChain/LangGraph) with tools to read what is on the page,
+3. **AI agent**: a chat agent (LangChain/LangGraph) with tools to read what is on the page,
    comment on it and change the UI (filters, date range, series, dark mode).

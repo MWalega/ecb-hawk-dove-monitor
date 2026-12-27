@@ -77,7 +77,7 @@ jobs:
         run: uv run pytest -v
 
   frontend:
-    name: Frontend (lint, types, build)
+    name: Frontend (lint, types, tests, build)
     runs-on: ubuntu-latest
     # All "run" steps below execute inside frontend/.
     defaults:
@@ -105,6 +105,10 @@ jobs:
 
       - name: Type check
         run: npm run typecheck
+
+      # Vitest: unit tests of the pure data functions (no browser needed).
+      - name: Unit tests (Vitest)
+        run: npm test
 
       - name: Build
         run: npm run build

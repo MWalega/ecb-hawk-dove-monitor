@@ -5,8 +5,11 @@ import { formatDate } from "../utils/formatDate";
 import styles from "./SpeechList.module.css";
 
 export function SpeechList({ speeches }: { speeches: SpeechSummary[] }) {
-  // The current filters and page, e.g. "?q=inflation&page=2".
-  const linkState: SpeechLinkState = { listSearch: useLocation().search };
+  // The current filters and page, e.g. "?q=inflation&page=2", to come back to.
+  const linkState: SpeechLinkState = {
+    backTo: `/speeches${useLocation().search}`,
+    backLabel: "Back to list",
+  };
 
   return (
     <ul className={styles.list}>

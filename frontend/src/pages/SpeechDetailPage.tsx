@@ -7,9 +7,13 @@ import { formatDate } from "../utils/formatDate";
 import { splitParagraphs } from "../utils/paragraphs";
 import styles from "./SpeechDetailPage.module.css";
 
-/** Passed along by the links in SpeechList, so that "Back to list" can restore the filters. */
+/**
+ * Passed along by links to a speech (from the list or the chart), so "Back" returns to the
+ * same view, filters included.
+ */
 export interface SpeechLinkState {
-  listSearch: string;
+  backTo: string;
+  backLabel: string;
 }
 
 export function SpeechDetailPage() {
@@ -22,7 +26,7 @@ export function SpeechDetailPage() {
 
   return (
     <>
-      <Link to={`/${linkState?.listSearch ?? ""}`}>← Back to list</Link>
+      <Link to={linkState?.backTo ?? "/speeches"}>← {linkState?.backLabel ?? "All speeches"}</Link>
       {speech.status === "loading" && <StatusMessage message="Loading speech…" />}
       {speech.status === "error" && (
         <StatusMessage

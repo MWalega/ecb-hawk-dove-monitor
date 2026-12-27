@@ -123,3 +123,28 @@ def sample_series(session: Session) -> SeriesDefinition:
         session.add(Observation(series_key=series_def.key, date=date_str, value=value))
     session.commit()
     return series_def
+
+
+# A daily policy-rate-like series: the value only changes on "decision" days.
+STEP_OBSERVATIONS = [
+    ("2023-01-01", 2.0),
+    ("2023-01-02", 2.0),
+    ("2023-01-03", 2.5),
+    ("2023-01-04", 2.5),
+    ("2023-01-05", 2.5),
+    ("2023-01-06", 3.0),
+    ("2023-01-07", 3.0),
+]
+
+
+@pytest.fixture
+def step_series(session: Session) -> SeriesDefinition:
+    series_def = SeriesDefinition(
+        key="TEST.D.STEP.1", name="Test step series", frequency="Daily", unit="Percent"
+    )
+    session.add(series_def)
+    session.flush()
+    for date_str, value in STEP_OBSERVATIONS:
+        session.add(Observation(series_key=series_def.key, date=date_str, value=value))
+    session.commit()
+    return series_def

@@ -61,3 +61,12 @@ class SeriesObservationsResponse(SQLModel):
     frequency: str
     unit: str
     observations: list[ObservationRead]
+
+
+class SpeechTimelineItem(SQLModel):
+    """Lightweight speech for the timeline: no contents, no snippet."""
+
+    id: int
+    date: datetime.date
+    title: str
+    speakers: list[str]
