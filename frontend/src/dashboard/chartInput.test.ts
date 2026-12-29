@@ -50,6 +50,7 @@ const DATA: DashboardData = {
 
 const THEME: DashboardTheme = {
   chart: {
+    dark: false,
     text: "",
     muted: "",
     grid: "",

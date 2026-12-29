@@ -1,5 +1,6 @@
 import { Link, NavLink, Route, Routes } from "react-router";
 import { StatusMessage } from "./components/StatusMessage";
+import { ThemeToggle } from "./components/ThemeToggle";
 import { DashboardPage } from "./pages/DashboardPage";
 import { SpeechDetailPage } from "./pages/SpeechDetailPage";
 import { SpeechesPage } from "./pages/SpeechesPage";
@@ -28,6 +29,10 @@ function App() {
             Speeches
           </NavLink>
         </nav>
+        {/* ml-auto: pushed to the right edge. */}
+        <div className="ml-auto">
+          <ThemeToggle />
+        </div>
       </header>
       {/* max-w-300 = 75rem: 72rem of content + 2 × 1.5rem of padding. */}
       <main className="mx-auto max-w-300 p-6">

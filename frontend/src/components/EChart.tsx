@@ -59,7 +59,10 @@ export function EChart({ option, height, onClick, ariaLabel }: EChartProps) {
     }
     chart.on("click", onClick);
     return () => {
-      chart.off("click", onClick);
+      // On unmount the first effect has already disposed the chart, handlers included.
+      if (!chart.isDisposed()) {
+        chart.off("click", onClick);
+      }
     };
   }, [onClick]);
 

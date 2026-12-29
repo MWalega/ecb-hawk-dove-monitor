@@ -3,6 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Set the theme before the first paint, so a dark page does not flash white.
+      // The app takes over in src/theme/themeStore.ts (same storage key and rules).
+      (function () {
+        var saved = null;
+        try {
+          saved = localStorage.getItem("theme");
+        } catch (error) {
+          // Storage is blocked: follow the system.
+        }
+        var systemDark = matchMedia("(prefers-color-scheme: dark)").matches;
+        var dark = saved === "dark" || (saved !== "light" && systemDark);
+        document.documentElement.classList.toggle("dark", dark);
+      })();
+    </script>
     <title>ECB Hawk/Dove Monitor</title>
   </head>
   <body>

@@ -16,6 +16,8 @@ import { valueAt, type Lane, type Point } from "./transform";
 
 /** Colours read from CSS variables (canvas cannot use var(--x) directly). */
 export interface ChartTheme {
+  /** Tells ECharts to adapt the few colours we do not set ourselves. */
+  dark: boolean;
   text: string;
   muted: string;
   grid: string;
@@ -141,7 +143,8 @@ function laneSeries(lane: Lane, theme: ChartTheme): ScatterSeriesOption {
     symbol: "rect",
     symbolSize: [5, 16], // Thin vertical ticks, still wide enough to hover.
     // The combined lane holds thousands of speeches: see-through ticks show density.
-    itemStyle: { color, opacity: combined ? 0.3 : 0.85 },
+    // 0.6 is the lowest step at which a single tick still has 3:1 contrast in both themes.
+    itemStyle: { color, opacity: combined ? 0.6 : 0.85 },
     xAxisIndex: 1,
     yAxisIndex: 1,
   };
@@ -163,6 +166,7 @@ export function buildChartOption({ series, lanes, xRange, theme }: ChartInput): 
 
   return {
     animation: false,
+    darkMode: theme.dark,
     backgroundColor: "transparent",
     textStyle: { color: theme.text },
     grid: [

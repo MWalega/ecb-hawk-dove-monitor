@@ -15,7 +15,10 @@
  *    "muted-foreground" is the grey text, "primary" is the blue accent. "muted" and "accent" are
  *    grey backgrounds (hover, highlighted option). "x-foreground" is the text drawn on "x".
  */
+/* color-scheme: checkboxes and scrollbars, which the browser draws, follow the theme too. */
 :root {
+  color-scheme: light;
+
   --background: #ffffff;
   --foreground: #1f2933;
   --muted-foreground: #52606d;
@@ -40,22 +43,26 @@
 
   /* Chart colours (categorical palette checked for colour-blind separation).
      Series use the first two slots; speakers the next six, so no colour means two things.
+     Every line and speech marker has at least 3:1 contrast against the background. Markers are
+     drawn slightly see-through (chartOption.ts), so check the blended colour, not the hex.
      ECharts reads these variables through src/dashboard/theme.ts. */
   --chart-hicp: #257de0;
-  --chart-dfr: #f47230;
+  --chart-dfr: #ed6e0f;
   --chart-target: #52606d;
   --chart-grid: #e4e7eb;
-  --chart-speaker-1: #00b894;
-  --chart-speaker-2: #f2a600;
-  --chart-speaker-3: #ee7fac;
+  --chart-speaker-1: #0c9180;
+  --chart-speaker-2: #834c03;
+  --chart-speaker-3: #f1339f;
   --chart-speaker-4: #008a17;
   --chart-speaker-5: #6a4ce2;
   --chart-speaker-6: #ec4647;
-  --chart-speaker-other: #9aa5b1;
+  --chart-speaker-other: #6f7c89;
   --chart-speaker-all: #3e4c59;
 }
 
 .dark {
+  color-scheme: dark;
+
   --background: #12181f;
   --foreground: #e4e7eb;
   --muted-foreground: #9aa5b1;

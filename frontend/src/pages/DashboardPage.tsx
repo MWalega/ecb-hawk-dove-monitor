@@ -13,6 +13,7 @@ import { readDashboardTheme } from "../dashboard/theme";
 import { useDashboardView, type UpdateView } from "../dashboard/useDashboardView";
 import type { DashboardView } from "../dashboard/view";
 import { useApi, type ApiState } from "../hooks/useApi";
+import { useTheme } from "../theme/useTheme";
 import { formatDate } from "../utils/formatDate";
 import { toIsoDate } from "../utils/isoDate";
 import type { SpeechLinkState } from "./SpeechDetailPage";
@@ -68,7 +69,9 @@ function Dashboard({ view, updateView, data }: DashboardProps) {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const theme = useMemo(() => readDashboardTheme(), []);
+  // New colours after a theme change, which also redraws the chart.
+  const { resolved } = useTheme();
+  const theme = useMemo(() => readDashboardTheme(resolved), [resolved]);
   const input = useMemo(() => buildChartInput(view, data, theme), [view, data, theme]);
   const option = useMemo(() => buildChartOption(input), [input]);
 

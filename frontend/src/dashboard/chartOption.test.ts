@@ -11,6 +11,7 @@ import {
 } from "./chartOption";
 
 const THEME: ChartTheme = {
+  dark: false,
   text: "#000",
   muted: "#555",
   grid: "#ccc",
@@ -109,7 +110,7 @@ describe("buildChartOption", () => {
       }),
     );
     const lane = seriesOf(option)[3] as ScatterSeriesOption;
-    expect(lane.itemStyle).toEqual({ color: "#333", opacity: 0.3 });
+    expect(lane.itemStyle).toEqual({ color: "#333", opacity: 0.6 });
   });
 
   it("attaches the speech to each marker, for tooltips and clicks", () => {
