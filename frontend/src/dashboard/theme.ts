@@ -13,9 +13,9 @@ export function readDashboardTheme(element: Element = document.documentElement):
 
   return {
     chart: {
-      text: read("--color-text"),
-      muted: read("--color-muted"),
-      background: read("--color-background"),
+      text: read("--foreground"),
+      muted: read("--muted-foreground"),
+      background: read("--background"),
       grid: read("--chart-grid"),
       target: read("--chart-target"),
       speakerAll: read("--chart-speaker-all"),

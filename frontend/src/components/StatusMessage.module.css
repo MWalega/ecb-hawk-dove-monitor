@@ -5,10 +5,10 @@
 }
 
 .info {
-  color: var(--color-muted);
+  color: var(--muted-foreground);
 }
 
 .error {
-  color: var(--color-error);
-  background: var(--color-error-background);
+  color: var(--destructive);
+  background: var(--destructive-background);
 }
