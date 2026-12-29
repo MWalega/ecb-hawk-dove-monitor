@@ -73,6 +73,9 @@
   --font-sans: system-ui, sans-serif;
   /* The spacing unit: p-4 means 4 × 0.25rem = 1rem. */
   --spacing: 0.25rem;
+  /* text-sm and text-lg also set a line height; keep it at 1.5 like the rest of the text. */
+  --text-sm--line-height: 1.5;
+  --text-lg--line-height: 1.5;
 }
 
 /* 3. Turn the values into classes: --color-primary gives text-primary, bg-primary, ... */

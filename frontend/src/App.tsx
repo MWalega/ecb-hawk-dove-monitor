@@ -1,5 +1,4 @@
 import { Link, NavLink, Route, Routes } from "react-router";
-import styles from "./App.module.css";
 import { StatusMessage } from "./components/StatusMessage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { SpeechDetailPage } from "./pages/SpeechDetailPage";
@@ -7,17 +6,20 @@ import { SpeechesPage } from "./pages/SpeechesPage";
 
 /** NavLink passes isActive, so the current tab can look different. */
 function tabClass({ isActive }: { isActive: boolean }): string {
-  return isActive ? `${styles.tab} ${styles.activeTab}` : styles.tab;
+  const colors = isActive
+    ? "border-primary text-foreground"
+    : "border-transparent text-muted-foreground";
+  return `border-b-2 px-1 py-4 no-underline ${colors}`;
 }
 
 function App() {
   return (
     <>
-      <header className={styles.header}>
-        <Link to="/" className={styles.brand}>
+      <header className="flex flex-wrap items-center gap-6 border-b border-border px-6">
+        <Link to="/" className="py-4 font-semibold text-inherit no-underline">
           ECB Hawk/Dove Monitor
         </Link>
-        <nav className={styles.nav}>
+        <nav className="flex gap-4">
           {/* "end": only exactly "/" counts as the chart tab, not every path below it. */}
           <NavLink to="/" end className={tabClass}>
             Chart
@@ -27,7 +29,8 @@ function App() {
           </NavLink>
         </nav>
       </header>
-      <main className={styles.main}>
+      {/* max-w-300 = 75rem: 72rem of content + 2 × 1.5rem of padding. */}
+      <main className="mx-auto max-w-300 p-6">
         <Routes>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/speeches" element={<SpeechesPage />} />
