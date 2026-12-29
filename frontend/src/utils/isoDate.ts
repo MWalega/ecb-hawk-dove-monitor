@@ -21,3 +21,19 @@ export function addYears(isoDate: string, years: number): string {
   date.setUTCFullYear(date.getUTCFullYear() + years);
   return toIsoDate(date);
 }
+
+/**
+ * The chart and the calendar work with Date objects at local midnight. Reading such a date in
+ * UTC (as toIsoDate does) could give the day before, so these two helpers use local time.
+ */
+export function localIsoDate(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+/** The reverse of localIsoDate: "2022-01-31" -> 31 January 2022, local midnight. */
+export function parseLocalDate(isoDate: string): Date {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}

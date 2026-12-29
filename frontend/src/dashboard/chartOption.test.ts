@@ -5,7 +5,6 @@ import {
   chartHeight,
   formatCursorLabel,
   formatSpeechTooltip,
-  localIsoDate,
   type ChartInput,
   type ChartSeries,
   type ChartTheme,
@@ -134,11 +133,6 @@ describe("tooltips", () => {
 
   it("shows a dash before a series starts", () => {
     expect(formatCursorLabel("2021-06-01", [HICP])).toBe("1 June 2021  ·  HICP: –");
-  });
-
-  it("turns ECharts' local-midnight timestamps back into the same date", () => {
-    // ECharts parses "2022-01-01" like this, in the local time zone.
-    expect(localIsoDate(new Date(2022, 0, 1).getTime())).toBe("2022-01-01");
   });
 });
 

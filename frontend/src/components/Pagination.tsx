@@ -1,4 +1,4 @@
-import styles from "./Pagination.module.css";
+import { Button } from "./ui/button";
 
 interface PaginationProps {
   page: number;
@@ -8,21 +8,25 @@ interface PaginationProps {
 
 export function Pagination({ page, totalPages, onPageChange }: PaginationProps) {
   return (
-    <nav className={styles.pagination} aria-label="Pagination">
+    <nav className="my-6 flex items-center justify-center gap-4" aria-label="Pagination">
       {/* Math.min: a page typed into the URL may be past the end. */}
-      <button
-        type="button"
+      <Button
+        variant="outline"
         disabled={page <= 1}
         onClick={() => onPageChange(Math.min(page - 1, totalPages))}
       >
         Previous
-      </button>
+      </Button>
       <span>
         Page {page} of {totalPages}
       </span>
-      <button type="button" disabled={page >= totalPages} onClick={() => onPageChange(page + 1)}>
+      <Button
+        variant="outline"
+        disabled={page >= totalPages}
+        onClick={() => onPageChange(page + 1)}
+      >
         Next
-      </button>
+      </Button>
     </nav>
   );
 }

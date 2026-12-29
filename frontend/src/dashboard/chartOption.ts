@@ -10,6 +10,7 @@ import type { EChartsOption, LineSeriesOption, ScatterSeriesOption } from "echar
 import type { SpeechTimelineItem } from "../api/types";
 import { formatDate } from "../utils/formatDate";
 import { escapeHtml } from "../utils/escapeHtml";
+import { localIsoDate } from "../utils/isoDate";
 import { INFLATION_TARGET } from "./series";
 import { valueAt, type Lane, type Point } from "./transform";
 
@@ -85,17 +86,6 @@ export function formatCursorLabel(date: string, series: ChartSeries[]): string {
     return `${s.label}: ${value === null ? "–" : `${value.toFixed(2)}%`}`;
   });
   return [formatDate(date), ...rows].join("  ·  ");
-}
-
-/**
- * ECharts reads "YYYY-MM-DD" as local midnight, so its timestamps must be turned back into a
- * date in local time too (in UTC, 1 January would become 31 December east of Greenwich).
- */
-export function localIsoDate(timestamp: number): string {
-  const date = new Date(timestamp);
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
 }
 
 function lineSeries(s: ChartSeries): LineSeriesOption {
@@ -194,7 +184,8 @@ export function buildChartOption({ series, lanes, xRange, theme }: ChartInput): 
           triggerTooltip: false,
           label: {
             show: true,
-            formatter: ({ value }) => formatCursorLabel(localIsoDate(Number(value)), series),
+            formatter: ({ value }) =>
+              formatCursorLabel(localIsoDate(new Date(Number(value))), series),
             color: theme.text,
             backgroundColor: theme.background,
             borderColor: theme.grid,

@@ -1,6 +1,9 @@
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import type { SpeakerSummary } from "../api/types";
-import styles from "./SpeechFilters.module.css";
+import { DateField } from "./DateField";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 
 /** Filter values as form text; an empty string means "no filter". */
 export interface Filters {
@@ -21,6 +24,9 @@ interface SpeechFiltersProps {
 export function SpeechFilters({ applied, speakers, onApply }: SpeechFiltersProps) {
   // What the user is editing now; it reaches the page only after "Apply".
   const [draft, setDraft] = useState(applied);
+  // Part of the date fields' keys: Reset recreates them, which also clears half-typed dates.
+  const [resetCount, setResetCount] = useState(0);
+  const speakerId = useId();
 
   function update(name: keyof Filters, value: string) {
     setDraft({ ...draft, [name]: value });
@@ -33,56 +39,71 @@ export function SpeechFilters({ applied, speakers, onApply }: SpeechFiltersProps
 
   function handleReset() {
     setDraft(NO_FILTERS); // Also clears edits that were never applied.
+    setResetCount(resetCount + 1);
     onApply(NO_FILTERS);
   }
 
   // Keep the current choice selectable while speakers load, or if it came from the URL.
   const isListed = speakers.some((speaker) => speaker.name === draft.speaker);
+  const speakerOptions = [
+    { value: null, label: "All speakers" },
+    ...(draft.speaker && !isListed ? [{ value: draft.speaker, label: draft.speaker }] : []),
+    ...speakers.map((s) => ({ value: s.name, label: `${s.name} (${s.speech_count})` })),
+  ];
 
   return (
-    <form className={styles.filters} onSubmit={handleSubmit}>
-      <label>
-        Speaker
-        <select value={draft.speaker} onChange={(event) => update("speaker", event.target.value)}>
-          <option value="">All speakers</option>
-          {draft.speaker && !isListed && <option value={draft.speaker}>{draft.speaker}</option>}
-          {speakers.map((speaker) => (
-            <option key={speaker.id} value={speaker.name}>
-              {speaker.name} ({speaker.speech_count})
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        From
-        <input
-          type="date"
-          value={draft.date_from}
-          onChange={(event) => update("date_from", event.target.value)}
-        />
-      </label>
-      <label>
-        To
-        <input
-          type="date"
-          value={draft.date_to}
-          onChange={(event) => update("date_to", event.target.value)}
-        />
-      </label>
-      <label>
+    <form
+      className="flex flex-wrap items-end gap-4 rounded-lg border border-border p-4"
+      onSubmit={handleSubmit}
+    >
+      <div className="flex w-74 flex-col gap-1 text-sm">
+        <label htmlFor={speakerId}>Speaker</label>
+        <Select
+          items={speakerOptions}
+          value={draft.speaker || null}
+          onValueChange={(speaker) => update("speaker", speaker ?? "")}
+        >
+          {/* "All speakers" is a real choice, so no grey placeholder colour. */}
+          <SelectTrigger id={speakerId} className="w-full data-placeholder:text-foreground">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent alignItemWithTrigger={false} className="max-h-80">
+            {speakerOptions.map((option) => (
+              <SelectItem key={option.value ?? ""} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <DateField
+        key={`from-${resetCount}`}
+        label="From"
+        value={draft.date_from || null}
+        onChange={(date) => update("date_from", date ?? "")}
+      />
+      <DateField
+        key={`to-${resetCount}`}
+        label="To"
+        value={draft.date_to || null}
+        onChange={(date) => update("date_to", date ?? "")}
+      />
+      <label className="flex w-49 flex-col gap-1 text-sm">
         Search
-        <input
+        <Input
           type="search"
           placeholder="e.g. inflation"
           value={draft.q}
           onChange={(event) => update("q", event.target.value)}
         />
       </label>
-      <div className={styles.buttons}>
-        <button type="submit">Apply</button>
-        <button type="button" onClick={handleReset}>
+      <div className="flex gap-2">
+        <Button type="submit" variant="outline">
+          Apply
+        </Button>
+        <Button variant="outline" onClick={handleReset}>
           Reset
-        </button>
+        </Button>
       </div>
     </form>
   );
