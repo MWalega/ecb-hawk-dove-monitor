@@ -13,6 +13,7 @@ import { readDashboardTheme } from "../dashboard/theme";
 import { useDashboardView, type UpdateView } from "../dashboard/useDashboardView";
 import type { DashboardView } from "../dashboard/view";
 import { useApi, type ApiState } from "../hooks/useApi";
+import { PHONE_QUERY, useMediaQuery } from "../hooks/useMediaQuery";
 import { useTheme } from "../theme/useTheme";
 import { formatDate } from "../utils/formatDate";
 import { toIsoDate } from "../utils/isoDate";
@@ -73,7 +74,8 @@ function Dashboard({ view, updateView, data }: DashboardProps) {
   const { resolved } = useTheme();
   const theme = useMemo(() => readDashboardTheme(resolved), [resolved]);
   const input = useMemo(() => buildChartInput(view, data, theme), [view, data, theme]);
-  const option = useMemo(() => buildChartOption(input), [input]);
+  const compact = useMediaQuery(PHONE_QUERY);
+  const option = useMemo(() => buildChartOption(input, compact), [input, compact]);
 
   const openSpeech = useCallback(
     (event: ECElementEvent) => {
@@ -106,11 +108,11 @@ function Dashboard({ view, updateView, data }: DashboardProps) {
       />
       <EChart
         option={option}
-        height={chartHeight(input.lanes.length)}
+        height={chartHeight(input.lanes.length, compact)}
         onClick={openSpeech}
         ariaLabel={`Chart of ${input.series.map((s) => s.label).join(" and ")}, with ${summary}.`}
       />
-      <p>{summary}. Hover a marker for details, click it to read the speech.</p>
+      <p>{summary}. Hover a marker for details, click or tap it to read the speech.</p>
     </>
   );
 }

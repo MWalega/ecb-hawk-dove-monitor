@@ -119,6 +119,32 @@ describe("buildChartOption", () => {
   });
 });
 
+describe("compact layout (phone)", () => {
+  type Grid = { left: number; right: number; top: number; height: number };
+  const grids = (compact: boolean) => buildChartOption(input(), compact).grid as Grid[];
+
+  it("leaves more width for the data, with both grids still lined up", () => {
+    const [lines, timeline] = grids(true);
+    expect(lines.left + lines.right).toBeLessThan(grids(false)[0].left);
+    expect([timeline.left, timeline.right]).toEqual([lines.left, lines.right]);
+  });
+
+  it("is as high as its grids need", () => {
+    for (const compact of [false, true]) {
+      const timeline = grids(compact)[1];
+      expect(chartHeight(3, compact)).toBe(timeline.top + timeline.height + 32);
+    }
+  });
+
+  it("draws wider markers, easier to tap", () => {
+    const width = (compact: boolean) => {
+      const lane = seriesOf(buildChartOption(input(), compact))[3] as ScatterSeriesOption;
+      return (lane.symbolSize as number[])[0];
+    };
+    expect(width(true)).toBeGreaterThan(width(false));
+  });
+});
+
 describe("tooltips", () => {
   it("shows date, speakers and title of a speech, HTML-escaped", () => {
     expect(formatSpeechTooltip(SPEECH)).toBe(
@@ -129,6 +155,12 @@ describe("tooltips", () => {
   it("shows the value in effect of each series on the cursor line", () => {
     expect(formatCursorLabel("2022-01-20", [HICP, DFR])).toBe(
       "20 January 2022  ·  HICP: 5.10%  ·  DFR: -0.50%",
+    );
+  });
+
+  it("can put each value on its own row", () => {
+    expect(formatCursorLabel("2022-01-20", [HICP, DFR], "\n")).toBe(
+      "20 January 2022\nHICP: 5.10%\nDFR: -0.50%",
     );
   });
 

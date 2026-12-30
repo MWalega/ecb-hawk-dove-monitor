@@ -59,7 +59,7 @@ export function DateField({ label, value, onChange }: DateFieldProps) {
 
   const selected = value === null ? undefined : parseLocalDate(value);
   return (
-    <div className="flex w-40 flex-col gap-1 text-sm">
+    <div className="flex w-full flex-col gap-1 text-sm sm:w-40">
       <div className="flex items-baseline justify-between">
         <label htmlFor={inputId}>{label}</label>
         {showError && (

@@ -66,5 +66,15 @@ export function EChart({ option, height, onClick, ariaLabel }: EChartProps) {
     };
   }, [onClick]);
 
-  return <div ref={containerRef} style={{ height }} role="img" aria-label={ariaLabel} />;
+  // overflow-hidden: ECharts places a tooltip at the finger first and moves it inside after that.
+  // For that moment it stuck out, which widened the page on a phone and made it jump.
+  return (
+    <div
+      ref={containerRef}
+      className="overflow-hidden"
+      style={{ height }}
+      role="img"
+      aria-label={ariaLabel}
+    />
+  );
 }

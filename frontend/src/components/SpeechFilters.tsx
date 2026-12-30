@@ -56,7 +56,7 @@ export function SpeechFilters({ applied, speakers, onApply }: SpeechFiltersProps
       className="flex flex-wrap items-end gap-4 rounded-lg border border-border p-4"
       onSubmit={handleSubmit}
     >
-      <div className="flex w-74 flex-col gap-1 text-sm">
+      <div className="flex w-full flex-col gap-1 text-sm sm:w-74">
         <label htmlFor={speakerId}>Speaker</label>
         <Select
           items={speakerOptions}
@@ -88,7 +88,7 @@ export function SpeechFilters({ applied, speakers, onApply }: SpeechFiltersProps
         value={draft.date_to || null}
         onChange={(date) => update("date_to", date ?? "")}
       />
-      <label className="flex w-49 flex-col gap-1 text-sm">
+      <label className="flex w-full flex-col gap-1 text-sm sm:w-49">
         Search
         <Input
           type="search"
@@ -97,11 +97,11 @@ export function SpeechFilters({ applied, speakers, onApply }: SpeechFiltersProps
           onChange={(event) => update("q", event.target.value)}
         />
       </label>
-      <div className="flex gap-2">
-        <Button type="submit" variant="outline">
+      <div className="flex w-full gap-2 sm:w-auto">
+        <Button type="submit" variant="outline" className="flex-1 sm:flex-none">
           Apply
         </Button>
-        <Button variant="outline" onClick={handleReset}>
+        <Button variant="outline" className="flex-1 sm:flex-none" onClick={handleReset}>
           Reset
         </Button>
       </div>

@@ -143,10 +143,21 @@
     background: var(--background);
   }
 
+  /* Keyboard focus on links, checkboxes and "summary". The components in components/ui draw a
+     ring of the same colour and width themselves. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
   h1 {
     margin: 0.67em 0;
-    font-size: 2em;
+    font-size: 1.5em;
     font-weight: 700;
+
+    @variant sm {
+      font-size: 2em;
+    }
   }
 
   h2 {

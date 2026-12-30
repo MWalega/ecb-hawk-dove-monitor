@@ -53,19 +53,53 @@ export interface SpeechDatum {
 }
 
 // Sizes in pixels.
-const LEFT = 136; // Room for speaker names; the same for both grids so the x-axes line up.
-const RIGHT = 72; // Room for the target line's label at its right end.
 const TOP = 16;
 const LINE_GRID_HEIGHT = 320;
-// Between the line chart and the timeline: x-axis labels, then the cursor label below them.
-const GAP = 64;
 const CURSOR_LABEL_MARGIN = 28; // Distance from the axis line: clears the axis labels.
-const LANE_HEIGHT = 24;
 const BOTTOM = 32;
+const LABEL_LINE_HEIGHT = 16; // Without it ECharts draws the rows of a label over each other.
+
+/** The sizes that differ between a wide screen and a phone. */
+interface ChartLayout {
+  /** Left margin, the same for both grids so the x-axes line up. */
+  left: number;
+  right: number;
+  /** Between the two grids: x-axis labels, then the cursor label below them. */
+  gap: number;
+  laneHeight: number;
+  /** Width and height of a speech marker. */
+  marker: [number, number];
+  /** Between the date and the values on the cursor label. */
+  cursorSeparator: string;
+}
+
+const WIDE: ChartLayout = {
+  left: 136, // Room for speaker names.
+  right: 72, // Room for the target line's label at its right end.
+  gap: 64,
+  laneHeight: 24,
+  marker: [5, 16], // Thin vertical ticks, still wide enough to hover.
+  cursorSeparator: "  ·  ",
+};
+
+/** Phone: speaker names move above their markers, so the data gets most of the width. */
+const COMPACT: ChartLayout = {
+  left: 40, // Only the "10%" labels.
+  right: 44, // The target label, in two rows.
+  gap: 100, // The cursor label has one row per value here.
+  laneHeight: 40, // The speaker's name, with the markers below it.
+  marker: [8, 16], // Wider: a finger is less precise than a mouse.
+  cursorSeparator: "\n",
+};
+
+function layoutFor(compact: boolean): ChartLayout {
+  return compact ? COMPACT : WIDE;
+}
 
 /** Total chart height for a number of timeline lanes. */
-export function chartHeight(laneCount: number): number {
-  return TOP + LINE_GRID_HEIGHT + GAP + Math.max(laneCount, 1) * LANE_HEIGHT + BOTTOM;
+export function chartHeight(laneCount: number, compact = false): number {
+  const { gap, laneHeight } = layoutFor(compact);
+  return TOP + LINE_GRID_HEIGHT + gap + Math.max(laneCount, 1) * laneHeight + BOTTOM;
 }
 
 export function formatSpeechTooltip(speech: SpeechTimelineItem): string {
@@ -77,17 +111,22 @@ export function formatSpeechTooltip(speech: SpeechTimelineItem): string {
 }
 
 /**
- * One line of plain text with the date and every series' value, for the label on the vertical
- * cursor line. One line, so it fits in the gap above the timeline and covers no speech markers.
+ * Plain text with the date and every series' value, for the label on the vertical cursor line.
+ * One line on a wide screen, one row per value on a phone; both fit in the gap above the
+ * timeline, so the label covers no speech markers.
  * The value is "latest on or before the date", because ECharts' nearest-point lookup could
  * show the next rate change instead of the rate in effect.
  */
-export function formatCursorLabel(date: string, series: ChartSeries[]): string {
+export function formatCursorLabel(
+  date: string,
+  series: ChartSeries[],
+  separator = WIDE.cursorSeparator,
+): string {
   const rows = series.map((s) => {
     const value = valueAt(s.points, date);
     return `${s.label}: ${value === null ? "–" : `${value.toFixed(2)}%`}`;
   });
-  return [formatDate(date), ...rows].join("  ·  ");
+  return [formatDate(date), ...rows].join(separator);
 }
 
 function lineSeries(s: ChartSeries): LineSeriesOption {
@@ -105,7 +144,13 @@ function lineSeries(s: ChartSeries): LineSeriesOption {
   };
 }
 
-function targetSeries(xRange: ChartInput["xRange"], color: string): LineSeriesOption {
+function targetSeries(
+  xRange: ChartInput["xRange"],
+  color: string,
+  compact: boolean,
+): LineSeriesOption {
+  // On a phone the label takes two rows, to need less room to the right of the line.
+  const label = `${INFLATION_TARGET}%${compact ? "\n" : " "}target`;
   return {
     type: "line",
     name: `Inflation target (${INFLATION_TARGET}%)`,
@@ -118,13 +163,13 @@ function targetSeries(xRange: ChartInput["xRange"], color: string): LineSeriesOp
     color,
     lineStyle: { width: 1, type: "dashed" },
     // Named on the line itself, so it needs no legend entry.
-    endLabel: { show: true, formatter: `${INFLATION_TARGET}% target`, color },
+    endLabel: { show: true, formatter: label, color, lineHeight: LABEL_LINE_HEIGHT },
     xAxisIndex: 0,
     yAxisIndex: 0,
   };
 }
 
-function laneSeries(lane: Lane, theme: ChartTheme): ScatterSeriesOption {
+function laneSeries(lane: Lane, theme: ChartTheme, compact: boolean): ScatterSeriesOption {
   const { combined, colorIndex } = lane;
   let color = theme.speakerOther;
   if (combined) {
@@ -141,7 +186,8 @@ function laneSeries(lane: Lane, theme: ChartTheme): ScatterSeriesOption {
     name: lane.label,
     data,
     symbol: "rect",
-    symbolSize: [5, 16], // Thin vertical ticks, still wide enough to hover.
+    symbolSize: layoutFor(compact).marker,
+    symbolOffset: compact ? [0, 9] : [0, 0], // Below the speaker's name.
     // The combined lane holds thousands of speeches: see-through ticks show density.
     // 0.6 is the lowest step at which a single tick still has 3:1 contrast in both themes.
     itemStyle: { color, opacity: combined ? 0.6 : 0.85 },
@@ -150,7 +196,12 @@ function laneSeries(lane: Lane, theme: ChartTheme): ScatterSeriesOption {
   };
 }
 
-export function buildChartOption({ series, lanes, xRange, theme }: ChartInput): EChartsOption {
+/** `compact` is the phone layout. */
+export function buildChartOption(
+  { series, lanes, xRange, theme }: ChartInput,
+  compact = false,
+): EChartsOption {
+  const layout = layoutFor(compact);
   const axisLine = { lineStyle: { color: theme.grid } };
   const splitLine = { lineStyle: { color: theme.grid } };
   const axisLabel = { color: theme.muted };
@@ -160,7 +211,9 @@ export function buildChartOption({ series, lanes, xRange, theme }: ChartInput): 
     min: xRange.min,
     max: xRange.max,
     axisLine,
-    axisLabel,
+    // Fewer dates on a phone, and none drawn over another.
+    axisLabel: { ...axisLabel, hideOverlap: compact },
+    ...(compact && { splitNumber: 4 }),
     splitLine: { show: false },
   };
 
@@ -170,12 +223,12 @@ export function buildChartOption({ series, lanes, xRange, theme }: ChartInput): 
     backgroundColor: "transparent",
     textStyle: { color: theme.text },
     grid: [
-      { left: LEFT, right: RIGHT, top: TOP, height: LINE_GRID_HEIGHT },
+      { left: layout.left, right: layout.right, top: TOP, height: LINE_GRID_HEIGHT },
       {
-        left: LEFT,
-        right: RIGHT,
-        top: TOP + LINE_GRID_HEIGHT + GAP,
-        height: Math.max(lanes.length, 1) * LANE_HEIGHT,
+        left: layout.left,
+        right: layout.right,
+        top: TOP + LINE_GRID_HEIGHT + layout.gap,
+        height: Math.max(lanes.length, 1) * layout.laneHeight,
       },
     ],
     xAxis: [
@@ -189,12 +242,17 @@ export function buildChartOption({ series, lanes, xRange, theme }: ChartInput): 
           label: {
             show: true,
             formatter: ({ value }) =>
-              formatCursorLabel(localIsoDate(new Date(Number(value))), series),
+              formatCursorLabel(
+                localIsoDate(new Date(Number(value))),
+                series,
+                layout.cursorSeparator,
+              ),
             color: theme.text,
             backgroundColor: theme.background,
             borderColor: theme.grid,
             borderWidth: 1,
             padding: [4, 8],
+            lineHeight: LABEL_LINE_HEIGHT,
             margin: CURSOR_LABEL_MARGIN,
           },
         },
@@ -218,7 +276,9 @@ export function buildChartOption({ series, lanes, xRange, theme }: ChartInput): 
         gridIndex: 1,
         data: lanes.map((lane) => lane.label),
         inverse: true, // First lane on top.
-        axisLabel: { ...axisLabel, width: LEFT - 16, overflow: "truncate" },
+        axisLabel: compact
+          ? { ...axisLabel, inside: true, verticalAlign: "bottom" }
+          : { ...axisLabel, width: layout.left - 16, overflow: "truncate" },
         axisTick: { show: false },
         axisLine,
         splitLine: { show: true, lineStyle: { color: theme.grid, opacity: 0.4 } },
@@ -229,6 +289,8 @@ export function buildChartOption({ series, lanes, xRange, theme }: ChartInput): 
     tooltip: {
       trigger: "item",
       confine: true,
+      // Wrap long titles, which do not fit a phone's screen on one line.
+      extraCssText: "max-width: 100%; white-space: normal;",
       backgroundColor: theme.background,
       borderColor: theme.grid,
       textStyle: { color: theme.text },
@@ -240,8 +302,8 @@ export function buildChartOption({ series, lanes, xRange, theme }: ChartInput): 
     },
     series: [
       ...series.map(lineSeries),
-      targetSeries(xRange, theme.target),
-      ...lanes.map((lane) => laneSeries(lane, theme)),
+      targetSeries(xRange, theme.target, compact),
+      ...lanes.map((lane) => laneSeries(lane, theme, compact)),
     ],
   };
 }

@@ -8,12 +8,13 @@ import { SERIES_IDS, type DashboardView, type SeriesId } from "../dashboard/view
 import { DateField } from "./DateField";
 import { Button } from "./ui/button";
 
+// Classes without a prefix are for phones; "sm:" ones apply from 640 px up.
 // Shared by the three control groups. flex-auto: they grow to fill the row, so together they are
 // as wide as the chart below them.
 const GROUP = "flex min-w-0 flex-auto flex-col gap-2 rounded-lg border border-border px-4 py-3";
 const LEGEND = "px-1 text-sm font-semibold";
 const ROW = "flex flex-wrap items-end gap-2";
-const CHECK = "flex items-center gap-2 text-sm";
+const CHECK = "flex items-center gap-2 py-2 text-sm sm:py-0";
 
 interface DashboardControlsProps {
   view: DashboardView;
@@ -32,7 +33,7 @@ export function DashboardControls({
   today,
 }: DashboardControlsProps) {
   return (
-    <div className="mb-4 flex flex-wrap gap-4">
+    <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:flex-wrap">
       <DateRangeControl view={view} updateView={updateView} today={today} />
       <SeriesControl view={view} updateView={updateView} seriesColors={seriesColors} />
       <SpeakerControl view={view} updateView={updateView} speakers={speakers} />
@@ -52,6 +53,7 @@ function DateRangeControl({ view, updateView, today }: ControlProps & { today: s
           <Button
             key={preset.id}
             variant="outline"
+            className="flex-auto sm:flex-none"
             aria-pressed={active?.id === preset.id}
             onClick={() => updateView(preset.range(today))}
           >
@@ -127,6 +129,7 @@ function SpeakerControl({
       <div className={ROW}>
         <Button
           variant="outline"
+          className="flex-auto sm:flex-none"
           aria-pressed={mode === "current"}
           title={`The ${BOARD_SIZE} speakers who spoke most recently`}
           onClick={() => updateView({ speakers: { mode: "current" } })}
@@ -135,6 +138,7 @@ function SpeakerControl({
         </Button>
         <Button
           variant="outline"
+          className="flex-auto sm:flex-none"
           aria-pressed={mode === "all"}
           onClick={() => updateView({ speakers: { mode: "all" } })}
         >
@@ -142,10 +146,10 @@ function SpeakerControl({
         </Button>
       </div>
       <details>
-        <summary className="cursor-pointer text-sm">
+        <summary className="cursor-pointer py-2 text-sm sm:py-0">
           Choose speakers ({selected === "all" ? "all" : selected.length} selected)
         </summary>
-        <ul className="mt-2 max-h-64 overflow-y-auto">
+        <ul className="mt-2 max-h-64 overflow-y-auto pl-1">
           {ranking.map((name) => (
             <li key={name}>
               <label className={CHECK}>

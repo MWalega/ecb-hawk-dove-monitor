@@ -16,8 +16,8 @@ function tabClass({ isActive }: { isActive: boolean }): string {
 function App() {
   return (
     <>
-      <header className="flex flex-wrap items-center gap-6 border-b border-border px-6">
-        <Link to="/" className="py-4 font-semibold text-inherit no-underline">
+      <header className="flex flex-wrap items-center gap-x-6 border-b border-border px-4 sm:px-6">
+        <Link to="/" className="pt-4 pb-1 font-semibold text-inherit no-underline sm:pb-4">
           ECB Hawk/Dove Monitor
         </Link>
         <nav className="flex gap-4">
@@ -35,7 +35,7 @@ function App() {
         </div>
       </header>
       {/* max-w-300 = 75rem: 72rem of content + 2 × 1.5rem of padding. */}
-      <main className="mx-auto max-w-300 p-6">
+      <main className="mx-auto max-w-300 p-4 sm:p-6">
         <Routes>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/speeches" element={<SpeechesPage />} />
