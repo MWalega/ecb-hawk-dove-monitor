@@ -34,8 +34,9 @@ issues and provenance instead of hiding them (see [Data quality notes](#data-qua
   non-root user); Compose runs it as the `api` service next to `db`
 - **pytest**: unit and integration tests against a separate test database
 - **ruff** (lint and format), run through **pre-commit**
-- **React 19 + TypeScript**, built with **Vite**; React Router for pages, CSS Modules for
-  styling, ESLint and Prettier for code quality, API types generated from OpenAPI
+- **React 19 + TypeScript**, built with **Vite**; React Router for pages, **Tailwind CSS
+  v4** and **shadcn/ui** (on Base UI) for styling and controls, **ECharts** for the chart, ESLint
+  and Prettier for code quality, API types generated from OpenAPI
 - **GitHub Actions** CI: lint, tests against a Postgres service container, frontend checks,
   Docker image build
 
@@ -62,7 +63,7 @@ Repository layout:
 | `app/`     | FastAPI app (`main.py`), table models (`models.py`), response schemas (`schemas.py`), engine/session (`db.py`), settings (`config.py`) |
 | `scripts/` | Download and load scripts for speeches and macro series                     |
 | `tests/`   | pytest unit and integration tests, plus fixtures                            |
-| `frontend/` | React + TypeScript app: `src/pages/` (one file per view), `src/components/`, `src/hooks/`, `src/api/` (API client and generated types), `src/dashboard/` (chart view state and pure data transforms, with Vitest tests) |
+| `frontend/` | React + TypeScript app: `src/pages/` (one file per view), `src/components/` (`ui/` holds the shadcn/ui components), `src/theme/` (light/dark theme), `src/hooks/`, `src/api/` (API client and generated types), `src/dashboard/` (chart view state and pure data transforms, with Vitest tests) |
 | `data/`    | Downloaded source files (gitignored, not committed)                         |
 | `Dockerfile`, `.dockerignore`, `docker-compose.yml` | API image and the `db` + `api` services |
 | `.github/workflows/ci.yml` | CI pipeline (GitHub Actions) |
@@ -293,6 +294,12 @@ What is there today:
   pagination. The filters are part of the URL, so a filtered list can be bookmarked or shared.
 - `/speeches/<id>`: one speech with its full text. "Back" returns to the chart or the list
   you came from, in the same view.
+- **Light and dark theme**: the three buttons in the header follow the system (default), or force
+  light or dark. The choice is remembered in the browser; the chart changes colours too.
+- **Phone layout** below 640 px: filters are stacked, and the chart puts speaker names above their
+  markers to leave more width for the data.
+
+Supported browsers: Chrome/Edge 111, Safari 16.4, Firefox 128 or newer (required by Tailwind v4).
 
 | Command | What it does |
 |---------|--------------|
@@ -319,11 +326,25 @@ Notes:
   type and how it is read from and written to the URL. Every change goes through
   `applyViewPatch`, which validates it. The future AI agent is meant to read and change the
   screen through this same function.
-- **Chart colours are CSS variables** (`--chart-*` in `src/index.css`), read once by
-  `src/dashboard/theme.ts` because ECharts draws on a canvas. A dark mode only needs a second
-  set of values.
-- `npm run build` warns that the JavaScript bundle is over 500 kB (about 255 kB gzipped):
-  mostly ECharts, even with only the line and scatter charts registered.
+- **Colours, font and spacing are defined in one place**, `src/index.css`. Colours are CSS
+  variables with one set for light (`:root`) and one for dark (`.dark`). Tailwind turns them into
+  classes (`--primary` gives `text-primary`), and `src/dashboard/theme.ts` reads the `--chart-*`
+  ones for ECharts, which draws on a canvas. Tailwind v4 is configured in this file too; there is
+  no `tailwind.config.js`.
+- **Theme state** lives in `src/theme/themeStore.ts`: `getThemeState()` reads it and
+  `setThemePreference("system" | "light" | "dark")` changes it. It is kept in `localStorage`, not
+  in the URL, so a shared link does not force a theme on others. A short script in `index.html`
+  sets the theme before the first paint, so a dark page does not flash white.
+- **shadcn/ui components are copied into `src/components/ui/`** and are ours to edit; several are
+  adapted (sizes, frame and focus colours). `npx shadcn add <name>` adds another one, but check
+  `git diff` afterwards: it can overwrite our changes, `src/index.css` included.
+- **Contrast** follows WCAG AA in both themes: at least 4.5:1 for text, 3:1 for control frames,
+  chart lines and speech markers. Markers are slightly see-through, so check the colour as drawn.
+- Known accessibility limits: speech markers cannot be reached with the keyboard (the same
+  speeches are in the **Speeches** tab), and over a long period markers merge into bars, so
+  choose a shorter range to pick a single one.
+- `npm run build` warns that the JavaScript bundle is over 500 kB (about 350 kB gzipped):
+  mostly ECharts, plus about 90 kB for the shadcn/ui controls (select, calendar).
 - If the page does not match the code, restart `npm run dev`.
 
 ## API endpoints
