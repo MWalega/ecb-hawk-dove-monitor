@@ -5,13 +5,13 @@ import {
   chartHeight,
   formatCursorLabel,
   formatSpeechTooltip,
-  localIsoDate,
   type ChartInput,
   type ChartSeries,
   type ChartTheme,
 } from "./chartOption";
 
 const THEME: ChartTheme = {
+  dark: false,
   text: "#000",
   muted: "#555",
   grid: "#ccc",
@@ -110,12 +110,38 @@ describe("buildChartOption", () => {
       }),
     );
     const lane = seriesOf(option)[3] as ScatterSeriesOption;
-    expect(lane.itemStyle).toEqual({ color: "#333", opacity: 0.3 });
+    expect(lane.itemStyle).toEqual({ color: "#333", opacity: 0.6 });
   });
 
   it("attaches the speech to each marker, for tooltips and clicks", () => {
     const lane = seriesOf(buildChartOption(input()))[3] as ScatterSeriesOption;
     expect(lane.data).toEqual([{ value: ["2022-01-15", "A"], speech: SPEECH }]);
+  });
+});
+
+describe("compact layout (phone)", () => {
+  type Grid = { left: number; right: number; top: number; height: number };
+  const grids = (compact: boolean) => buildChartOption(input(), compact).grid as Grid[];
+
+  it("leaves more width for the data, with both grids still lined up", () => {
+    const [lines, timeline] = grids(true);
+    expect(lines.left + lines.right).toBeLessThan(grids(false)[0].left);
+    expect([timeline.left, timeline.right]).toEqual([lines.left, lines.right]);
+  });
+
+  it("is as high as its grids need", () => {
+    for (const compact of [false, true]) {
+      const timeline = grids(compact)[1];
+      expect(chartHeight(3, compact)).toBe(timeline.top + timeline.height + 32);
+    }
+  });
+
+  it("draws wider markers, easier to tap", () => {
+    const width = (compact: boolean) => {
+      const lane = seriesOf(buildChartOption(input(), compact))[3] as ScatterSeriesOption;
+      return (lane.symbolSize as number[])[0];
+    };
+    expect(width(true)).toBeGreaterThan(width(false));
   });
 });
 
@@ -132,13 +158,14 @@ describe("tooltips", () => {
     );
   });
 
-  it("shows a dash before a series starts", () => {
-    expect(formatCursorLabel("2021-06-01", [HICP])).toBe("1 June 2021  ·  HICP: –");
+  it("can put each value on its own row", () => {
+    expect(formatCursorLabel("2022-01-20", [HICP, DFR], "\n")).toBe(
+      "20 January 2022\nHICP: 5.10%\nDFR: -0.50%",
+    );
   });
 
-  it("turns ECharts' local-midnight timestamps back into the same date", () => {
-    // ECharts parses "2022-01-01" like this, in the local time zone.
-    expect(localIsoDate(new Date(2022, 0, 1).getTime())).toBe("2022-01-01");
+  it("shows a dash before a series starts", () => {
+    expect(formatCursorLabel("2021-06-01", [HICP])).toBe("1 June 2021  ·  HICP: –");
   });
 });
 

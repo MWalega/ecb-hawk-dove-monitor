@@ -17,6 +17,9 @@
     "noEmit": true,
     "jsx": "react-jsx",
 
+    /* "@/x" means "src/x"; shadcn/ui components import each other this way. Same in vite.config.ts. */
+    "paths": { "@/*": ["./src/*"] },
+
     /* Linting */
     "noUnusedLocals": true,
     "noUnusedParameters": true,

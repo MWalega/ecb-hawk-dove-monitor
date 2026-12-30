@@ -1,60 +1,175 @@
-/* Shared colours and sizes. A dark mode later only needs a second set of these values. */
+/*
+ * Theme tokens and base styles. This is the only place with colour, font and spacing values.
+ * Tailwind v4 is configured here, in CSS; there is no tailwind.config.js.
+ */
+@import "tailwindcss";
+/* For shadcn/ui: fade/zoom animations, and state variants such as "data-open:". */
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Makes "dark:..." classes follow the .dark class on <html>, not the system setting directly. */
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * 1. Values, one set per theme. Names follow shadcn/ui. Watch out for two of them:
+ *    "muted-foreground" is the grey text, "primary" is the blue accent. "muted" and "accent" are
+ *    grey backgrounds (hover, highlighted option). "x-foreground" is the text drawn on "x".
+ */
+/* color-scheme: checkboxes and scrollbars, which the browser draws, follow the theme too. */
 :root {
-  --color-text: #1f2933;
-  --color-muted: #52606d;
-  --color-background: #ffffff;
-  --color-border: #cbd2d9;
-  --color-accent: #1d4ed8;
-  --color-error: #9b1c1c;
-  --color-error-background: #fdecec;
+  color-scheme: light;
+
+  --background: #ffffff;
+  --foreground: #1f2933;
+  --muted-foreground: #52606d;
+  --primary: #1d4ed8;
+  --primary-foreground: #ffffff;
+  --secondary: #f0f3f6;
+  --secondary-foreground: #1f2933;
+  --muted: #f0f3f6;
+  --accent: #f0f3f6;
+  --accent-foreground: #1f2933;
+  --popover: #ffffff;
+  --popover-foreground: #1f2933;
+  /* Keyboard focus outline. */
+  --ring: #1d4ed8;
+  /* Panel frames and separators. */
+  --border: #cbd2d9;
+  /* Frames of buttons and fields: darker, 3:1 contrast against the background. */
+  --input: #7b8794;
+  --destructive: #9b1c1c;
+  --destructive-background: #fdecec;
   --radius: 0.375rem;
 
   /* Chart colours (categorical palette checked for colour-blind separation).
-     Series use the first two slots; speakers the next six, so no colour means two things. */
+     Series use the first two slots; speakers the next six, so no colour means two things.
+     Every line and speech marker has at least 3:1 contrast against the background. Markers are
+     drawn slightly see-through (chartOption.ts), so check the blended colour, not the hex.
+     ECharts reads these variables through src/dashboard/theme.ts. */
   --chart-hicp: #257de0;
-  --chart-dfr: #f47230;
+  --chart-dfr: #ed6e0f;
   --chart-target: #52606d;
   --chart-grid: #e4e7eb;
-  --chart-speaker-1: #00b894;
-  --chart-speaker-2: #f2a600;
-  --chart-speaker-3: #ee7fac;
+  --chart-speaker-1: #0c9180;
+  --chart-speaker-2: #834c03;
+  --chart-speaker-3: #f1339f;
   --chart-speaker-4: #008a17;
   --chart-speaker-5: #6a4ce2;
   --chart-speaker-6: #ec4647;
-  --chart-speaker-other: #9aa5b1;
+  --chart-speaker-other: #6f7c89;
   --chart-speaker-all: #3e4c59;
-
-  color: var(--color-text);
-  background: var(--color-background);
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
 }
 
-body {
-  margin: 0;
+.dark {
+  color-scheme: dark;
+
+  --background: #12181f;
+  --foreground: #e4e7eb;
+  --muted-foreground: #9aa5b1;
+  --primary: #7da7ff;
+  --primary-foreground: #12181f;
+  --secondary: #26313c;
+  --secondary-foreground: #e4e7eb;
+  --muted: #26313c;
+  --accent: #26313c;
+  --accent-foreground: #e4e7eb;
+  --popover: #1b232c;
+  --popover-foreground: #e4e7eb;
+  --ring: #7da7ff;
+  --border: #323f4b;
+  --input: #697786;
+  --destructive: #ffb4b4;
+  --destructive-background: #3b1719;
+
+  /* The same hues as above, in steps chosen for the dark background. */
+  --chart-hicp: #338ced;
+  --chart-dfr: #e76624;
+  --chart-target: #9aa5b1;
+  --chart-grid: #323f4b;
+  --chart-speaker-1: #00a888;
+  --chart-speaker-2: #d28e05;
+  --chart-speaker-3: #e24d8b;
+  --chart-speaker-4: #0aac23;
+  --chart-speaker-5: #9887ef;
+  --chart-speaker-6: #eb6263;
+  --chart-speaker-other: #697786;
+  --chart-speaker-all: #cbd2d9;
 }
 
-a {
-  color: var(--color-accent);
+/* 2. Fixed tokens, the same in both themes. */
+@theme {
+  /* Drop Tailwind's own palette (red-500 etc.), so only the colours below can be used. */
+  --color-*: initial;
+  --font-sans: system-ui, sans-serif;
+  /* The spacing unit: p-4 means 4 × 0.25rem = 1rem. */
+  --spacing: 0.25rem;
+  /* text-sm and text-lg also set a line height; keep it at 1.5 like the rest of the text. */
+  --text-sm--line-height: 1.5;
+  --text-lg--line-height: 1.5;
 }
 
-button,
-input,
-select {
-  box-sizing: border-box;
-  height: 2.375rem;
-  padding: 0.375rem 0.625rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  color: inherit;
-  background: var(--color-background);
-  font: inherit;
+/* 3. Turn the values into classes: --color-primary gives text-primary, bg-primary, ... */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-ring: var(--ring);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-destructive: var(--destructive);
+  --color-destructive-background: var(--destructive-background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
 }
 
-button:not(:disabled) {
-  cursor: pointer;
-}
+/*
+ * 4. Defaults for plain HTML elements. Tailwind resets headings, paragraphs and links to bare
+ * text; these rules give them a look again. They must stay inside a layer: CSS outside layers
+ * always beats Tailwind's classes.
+ */
+@layer base {
+  :root {
+    color: var(--foreground);
+    background: var(--background);
+  }
 
-button:disabled {
-  opacity: 0.5;
+  /* Keyboard focus on links, checkboxes and "summary". The components in components/ui draw a
+     ring of the same colour and width themselves. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  h1 {
+    margin: 0.67em 0;
+    font-size: 1.5em;
+    font-weight: 700;
+
+    @variant sm {
+      font-size: 2em;
+    }
+  }
+
+  h2 {
+    font-weight: 700;
+  }
+
+  p {
+    margin: 1em 0;
+  }
+
+  a {
+    color: var(--primary);
+    text-decoration: underline;
+  }
 }

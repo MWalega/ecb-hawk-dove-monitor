@@ -2,7 +2,6 @@ import { Link, useLocation } from "react-router";
 import type { SpeechSummary } from "../api/types";
 import type { SpeechLinkState } from "../pages/SpeechDetailPage";
 import { formatDate } from "../utils/formatDate";
-import styles from "./SpeechList.module.css";
 
 export function SpeechList({ speeches }: { speeches: SpeechSummary[] }) {
   // The current filters and page, e.g. "?q=inflation&page=2", to come back to.
@@ -12,19 +11,19 @@ export function SpeechList({ speeches }: { speeches: SpeechSummary[] }) {
   };
 
   return (
-    <ul className={styles.list}>
+    <ul>
       {speeches.map((speech) => (
         // `key` lets React match rows between renders.
-        <li key={speech.id} className={styles.item}>
-          <h2 className={styles.title}>
+        <li key={speech.id} className="border-b border-border py-4">
+          <h2 className="text-lg">
             <Link to={`/speeches/${speech.id}`} state={linkState}>
               {speech.title}
             </Link>
           </h2>
-          <p className={styles.meta}>
+          <p className="my-1 text-sm text-muted-foreground">
             {formatDate(speech.date)} · {speech.speakers.join(", ") || "Unknown speaker"}
           </p>
-          <p className={styles.snippet}>{speech.snippet ?? "No text available."}</p>
+          <p className="m-0 wrap-anywhere">{speech.snippet ?? "No text available."}</p>
         </li>
       ))}
     </ul>

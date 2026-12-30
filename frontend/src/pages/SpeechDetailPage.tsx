@@ -5,7 +5,6 @@ import { StatusMessage } from "../components/StatusMessage";
 import { useApi } from "../hooks/useApi";
 import { formatDate } from "../utils/formatDate";
 import { splitParagraphs } from "../utils/paragraphs";
-import styles from "./SpeechDetailPage.module.css";
 
 /**
  * Passed along by links to a speech (from the list or the chart), so "Back" returns to the
@@ -43,10 +42,11 @@ function SpeechArticle({ speech }: { speech: SpeechRead }) {
   const paragraphs = splitParagraphs(speech.contents ?? "");
 
   return (
-    <article className={styles.article}>
-      <h1 className={styles.title}>{speech.title}</h1>
-      {speech.subtitle && <p className={styles.subtitle}>{speech.subtitle}</p>}
-      <p className={styles.meta}>
+    // Narrower than the list: long text is easier to read in short lines.
+    <article className="mt-6 max-w-2xl wrap-anywhere">
+      <h1 className="m-0 leading-tight">{speech.title}</h1>
+      {speech.subtitle && <p className="mt-2 mb-0 text-lg">{speech.subtitle}</p>}
+      <p className="mt-2 mb-6 text-sm text-muted-foreground">
         {formatDate(speech.date)} · {speech.speakers.join(", ") || "Unknown speaker"}
       </p>
       {paragraphs.length === 0 && (
